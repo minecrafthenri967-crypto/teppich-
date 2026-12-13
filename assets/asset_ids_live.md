@@ -1,0 +1,28 @@
+# Live account asset IDs (account 10580142461, place 95250976097809, uploaded 2026-12-13)
+
+The game runs on this account. assets/blender/map1/asset_ids.md lists the old test account's copies.
+
+| Name | Type | Asset ID |
+|---|---|---|
+| rug_dirt.png | Image | 111539409929047 |
+| rug_clean.png | Image | 108209396474374 |
+| rug | Model | 113683440508772 |
+| stand_mat | Model | 139996597771785 |
+| pile_stage1 | Model | 131457709151543 |
+| pile_stage2 | Model | 108109167098508 |
+| pile_stage3 | Model | 110725176531766 |
+| pile_stage4 | Model | 100986106666559 |
+| pile_stage5 | Model | 131117836135877 |
+| carpet_roll | Model | 76888605479979 |
+| vacuum_robot | Model | 77292276952912 |
+| helper_rug | Model | 117987259816311 |
+| floor_tile | Model | 104593576304678 |
+| wall_segment | Model | 122563980834259 |
+| wall_window | Model | 119845989407973 |
+| plant_pot_1 | Model | 82197221096945 |
+| plant_pot_2 | Model | 98358718061854 |
+| shelf_bottles | Model | 114575675535153 |
+| hose_reel | Model | 137217009504161 |
+| bucket | Model | 107939341244874 |
+| tree_outside | Model | 86846586464872 |
+| toothbrush | Model | 78965992520857 |

@@ -1,11 +1,12 @@
 --!strict
 local AssetService = game:GetService("AssetService")
+local Global = require(game.ReplicatedStorage.Shared.Config.Global)
 local GridRenderer = require(script.Parent.GridRenderer)
 local MaskRenderer = {}
 
 function MaskRenderer.new(carpet: BasePart, size: number)
 	local ok, image = pcall(function()
-		return AssetService:CreateEditableImageAsync(Content.fromUri("rbxassetid://133064224574492"))
+		return AssetService:CreateEditableImageAsync(Content.fromUri(Global.images.rugDirt))
 	end)
 	if not ok or not image then return nil end
 	local pixels = image.Size

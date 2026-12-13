@@ -14,12 +14,12 @@ function GridRenderer.surface(carpet: BasePart)
 	local base = Instance.new("ImageLabel")
 	base.Size = UDim2.fromScale(1, 1)
 	base.BackgroundTransparency = 1
-	base.Image = "rbxassetid://99202849926599"
+	base.Image = Global.images.rugClean
 	base.Parent = gui
 	return gui, base
 end
 
-local DIRT_IMAGE = "rbxassetid://133064224574492"
+local DIRT_IMAGE = Global.images.rugDirt
 local DIRT_PIXELS = Vector2.new(1024, 768)
 
 -- Fallback without EditableImage: the dirt texture cut into side x side tiles,
