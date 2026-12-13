@@ -7,11 +7,11 @@ local map: Types.MapConfig = {
 	goal = 1_000_000,
 	startMoney = 0,
 	tools = {
-		{ id = "toothbrush", price = 0, brushRadius = 3, payout = 2, amount = 1 },
-		{ id = "sponge", price = 60, brushRadius = 6, payout = 3, amount = 2 },
-		{ id = "premiumSponge", price = 400, brushRadius = 10, payout = 5, amount = 5 },
-		{ id = "brush", price = 3_000, brushRadius = 16, payout = 8, amount = 12 },
-		{ id = "carpetCleaner", price = 18_000, brushRadius = 28, payout = 15, amount = 30 },
+		{ id = "toothbrush", price = 0, brushRadius = 6, payout = 2, amount = 1 },
+		{ id = "sponge", price = 60, brushRadius = 12, payout = 3, amount = 2 },
+		{ id = "premiumSponge", price = 400, brushRadius = 20, payout = 5, amount = 5 },
+		{ id = "brush", price = 3_000, brushRadius = 32, payout = 8, amount = 12 },
+		{ id = "carpetCleaner", price = 18_000, brushRadius = 56, payout = 15, amount = 30 },
 	},
 	helpers = {
 		{ id = "vacuumRobot", price = 50, priceGrowth = 1.15, maxCount = 20, cycleSeconds = 10, payout = 2, amount = 1 },

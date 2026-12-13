@@ -1,7 +1,7 @@
 --!strict
 -- Shared types: the contract between server, client and config.
 
--- brushRadius in grid cells at width level 0; payout = money per carpet; amount = carpets per finished wipe
+-- brushRadius in grid cells (Global.gridSize per side) at width level 0; payout = money per carpet; amount = carpets per finished wipe
 export type ToolDef = { id: string, price: number, brushRadius: number, payout: number, amount: number }
 export type HelperDef = {
 	id: string,
