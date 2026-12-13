@@ -18,15 +18,27 @@ function GridRenderer.surface(carpet: BasePart)
 	return gui, base
 end
 
+local DIRT_IMAGE = "rbxassetid://133064224574492"
+local DIRT_PIXELS = Vector2.new(1024, 768)
+
+-- Fallback without EditableImage: the dirt texture cut into side x side tiles,
+-- each tile disappears once half of the gameplay cells under it are clean.
 function GridRenderer.new(carpet: BasePart, size: number)
 	local gui, base = GridRenderer.surface(carpet)
 	local side = math.min(32, size)
-	local cells: {Frame} = {}
+	local per = size // side -- gameplay cells per tile edge
+	local hideAt = math.ceil(per * per / 2)
+	local tileRect = Vector2.new(DIRT_PIXELS.X / side, DIRT_PIXELS.Y / side)
+	local cells: {ImageLabel} = {}
+	local cleaned: {number} = table.create(side * side, 0)
 	for y = 0, side - 1 do
 		for x = 0, side - 1 do
-			local cell = Instance.new("Frame")
+			local cell = Instance.new("ImageLabel")
 			cell.BorderSizePixel = 0
-			cell.BackgroundColor3 = Color3.fromRGB(95, 65, 39)
+			cell.BackgroundTransparency = 1
+			cell.Image = DIRT_IMAGE
+			cell.ImageRectSize = tileRect
+			cell.ImageRectOffset = Vector2.new(x * tileRect.X, y * tileRect.Y)
 			cell.Position = UDim2.fromScale(x / side, y / side)
 			cell.Size = UDim2.fromScale(1 / side, 1 / side)
 			cell.Parent = base
@@ -36,13 +48,16 @@ function GridRenderer.new(carpet: BasePart, size: number)
 	return {
 		apply = function(_, indices: {number})
 			for _, index in indices do
-				local x = math.floor((index % size) * side / size)
-				local y = math.floor(math.floor(index / size) * side / size)
-				cells[y * side + x + 1].Visible = false
+				local i = (math.floor(index / size) // per) * side + (index % size) // per + 1
+				cleaned[i] += 1
+				if cleaned[i] == hideAt then cells[i].Visible = false end
 			end
 		end,
 		resetDirty = function()
-			for _, cell in cells do cell.Visible = true end
+			for i, cell in cells do
+				cell.Visible = true
+				cleaned[i] = 0
+			end
 		end,
 		destroy = function() gui:Destroy() end,
 	}
