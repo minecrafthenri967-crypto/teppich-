@@ -297,7 +297,17 @@ expect.near(Economy.groupMultiplier(9), 0.625)  -- clamped
 
 ---
 
-### Task 8: HUD und Shop (Frontend/Astra)
+### Task 7b: Laufen + Wisch-Modus auf der Matte (Claude)
+
+Spec §10c. `WipeController`: Charakter nicht mehr verankert. Steht der eigene Charakter auf `Stand` (Abstand der HumanoidRootPart-Projektion zur Matte, pro Frame geprüft) → Wisch-Modus: Kamera auf `CameraPoint`, `GuiService.TouchControlsEnabled = false`, Eingaben wischen, Charakter unsichtbar. Button „Aufstehen“ (Texts) oder Verlassen der Matte → normale Kamera, Touch-Steuerung an, Werkzeug-Cursor aus. Wischen außerhalb des Modus ist unmöglich.
+
+### Task 8b: Wand-Shop (Claude Code + Astra Modelle)
+
+Spec §10c. Modelle (Astra, Blender, low): Schwamm, Premium-Schwamm, Bürste, Teppichreiniger, Preisschild-Halter, Roboter-Podest — Referenzbilder vom Nutzer. Code (Claude): `Workspace.Hall.Shop.Tools.<toolId>` und `Shop.Helpers.<helperId>` mit ProximityPrompt „Kaufen“ (ActionText aus Texts), Preisschild als SurfaceGui im HUD-Stil (`docs/references/ui`), bezahlbares nächstes Teil leuchtet (Highlight). Server: ProximityPrompt.Triggered → `RunState:buyTool/buyHelper` (Abstand prüft die Engine). Upgrades bleiben im HUD-Fenster (Task 8).
+
+### Task 8: HUD und Upgrade-Fenster (Frontend/Astra)
+
+Referenzbilder: `docs/references/ui/` (Fortschrittsbalken, Geld-Anzeige, runde Buttons, Effekt-Bogen). Shop-Tabs „Werkzeuge“ und „Helfer“ entfallen (→ Wand-Shop, Task 8b); das Fenster zeigt nur Upgrades.
 
 **Files:**
 - Create: `src/round/client/Hud/Hud.luau`, `src/round/client/Hud/ShopPanel.luau`, `src/round/client/Hud/Popups.luau`

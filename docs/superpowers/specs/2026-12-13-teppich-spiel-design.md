@@ -181,6 +181,13 @@ Prinzip: **„Für immer, bei jedem Lauf“**, weil man Maps neu startet, damit 
 - **Veröffentlichung:** Für das echte Spiel wird ein **neues Spiel** (Experience) im Konto des Nutzers angelegt, mit zwei Places (Lobby, Runde). Der Place „12132026_1“ bleibt Testplatz. Gamepasses und Products werden dort angelegt, und ihre IDs kommen in die Konfig.
 - **Gruppengröße und Tempo (entschieden: leichte Bremse):** Das Ziel bleibt 1.000.000. Jeder Spieler wischt an seinem eigenen Platz, aber das Gruppeneinkommen wird gedämpft: zu zweit ca. 1,6×, zu dritt ca. 2,1×, zu viert ca. 2,5× so schnell wie solo. Die Wohnung dauert zu viert also gut 30–40 Minuten statt 1–1,5 h. Die genauen Faktoren stehen in der globalen Config und werden mit der Stoppuhr getestet.
 
+## 10c. Entscheidungen nach dem ersten Spieltest (Nutzer, 2026-12-13)
+
+- **Frei laufen, Wischen auf der Matte:** Der Spieler läuft frei durch die Halle. Betritt er die Fußmatte seines Platzes, zoomt die Kamera auf den Teppich und das Wischen startet (am Handy verschwindet der Lauf-Joystick). „Aufstehen“-Button oder Weglaufen beendet es.
+- **Wand-Shop wie bei der Gattung üblich:** Werkzeuge hängen an der Wand, Roboter stehen auf einem Podest, jeweils mit Preisschild. Hingehen und „Kaufen“ (ProximityPrompt, PC-Taste E). Das nächste bezahlbare Teil leuchtet. Upgrades (Breite, Auszahlung, Menge, Roboter-Tempo usw.) bleiben ein Fenster über einen HUD-Button, weil man sie oft kauft.
+- **Werkzeug in der Hand:** Beim Wischen schwebt das aktuelle Werkzeug unter Finger/Maus, ein Ring zeigt die Putzfläche.
+- **Account:** Das Spiel läuft auf dem verifizierten Account 10580142461 (Place 95250976097809), damit EditableImage erlaubt ist. Der alte Place „Teppich-Test“ bleibt Testplatz.
+
 ## 11. Bewusst dem Bauenden überlassen
 - Genaue Preise, Kurven und der konkrete Zeitplan pro Map (Leitplanken: erstes Upgrade < 30 s, alle 3–5 Min etwas Neues, Map-Dauern aus Abschnitt 6).
 - Robux-Preise (Orientierung an der Gattung: 29–699).
