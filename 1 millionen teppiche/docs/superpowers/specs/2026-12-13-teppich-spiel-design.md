@@ -1,0 +1,189 @@
+# 1 Million Teppiche – Design
+
+Stand: 2026-12-13 · Status: v2 (Runden-Modell), vom Nutzer freigegeben am 2026-12-13
+
+## 1. Worum es geht und warum
+
+Ein Roblox-Incremental-Spiel rund um das befriedigende Gefühl aus Teppich-Reinigungs-Videos (Referenz: TikTok @soclean.yt): ein dreckiger Teppich wird mit Schaum und Wischen Bahn für Bahn sauber, die scharfe Kante zwischen „dreckig“ und „sauber“ wandert über den Teppich.
+
+**Form:** kurz und knackig, ähnlich wie die Gattung „1 Million X“ (Referenzen, die der Nutzer gespielt hat: *Hammer Million Nails*, *Eine Million Kartoffeln schälen*). Eine Map ist ein abgeschlossener Lauf: 1.000.000 Teppiche putzen, vom Wischen per Hand bis zur vollen Automatisierung, dann ist die Map geschafft. Der Nutzer fand genau dieses „nach gut einer Stunde fertig“ gut. Nichts aus diesen Spielen wird kopiert (Namen, Assets, Look). Übernommen werden nur Gattungs-Mechaniken.
+
+**Ziel des Projekts:** möglichst viele Robux verdienen. Kaufen soll sich stark lohnen und verlockend sein (vor allem: schneller fertig werden), aber jede Map ist auch ohne Bezahlen schaffbar.
+
+**Qualität vor Tempo:** Zum Release sind ca. 70–80 % fertig. Danach folgen Feinschliff, Bugfixes und neue Maps per Update.
+
+## 2. Zielgruppe, Sprache, Plattform
+
+- **Alter:** Gebaut für 8–14 Jahre (knallige Farben, große Buttons, wenig Text, viele Zahlen und Effekte). Tief genug, dass Ältere dranbleiben.
+- **Sprache:** Alle Texte auf **Deutsch**. Roblox übersetzt automatisch. Alle Texte liegen in **einem** Modul (`Texts`), damit ein späterer Wechsel auf eine englische Basis leicht ist.
+- **Plattform:** **Handy zuerst**, PC läuft mit und wird angepasst. Alles per Touch bedienbar.
+
+## 3. Look
+
+- **Effekte, Feedback, Menüs:** in Richtung *Pet Simulator 99*: viele Farben, poppende Zahlen, Glitzer, Animation bei jeder Belohnung.
+- **Maps:** einfach und freundlich wie *Grow a Garden*: leicht zu bauen, läuft auf dem Handy.
+- Das Folk-Stud-UI-Paket ist nicht die Basis.
+- **3D-Modelle** baut das Frontend in **Blender** und importiert sie in Roblox.
+
+## 4. Aufbau: Lobby → Runde
+
+### 4.1 Lobby (eigener Place)
+- Platz mit mehreren **Startfeldern**. Über jedem Feld stehen Map, Bestzeit und Rang des Spielers, der dort steht.
+- Ablauf: **aufs Feld stellen → Spielerzahl 1–4 wählen → Map wählen → Spielstand wählen → Start**. Freunde stellen sich dazu, bis die Gruppe voll ist (Anzeige „2/4“).
+- **Maps** werden nacheinander freigeschaltet: Map 2 erst, wenn Map 1 geschafft ist, usw. Kommende Maps stehen als „Bald“ drin.
+- **3 Spielstände pro Map** mit Zeit und Fortschritt in %. Das Spiel speichert automatisch. Ein neuer Spielstand ist kostenlos, ein Spielstand ist löschbar.
+- **Lobby-Menüs:** Laden, Tägliche Missionen, Erfolge, Verbesserungen (dauerhafte Upgrades mit Glitzer, siehe 6), Bestenlisten, Update-Protokoll.
+- **Freund-Boost:** Bonus auf Geld für jeden Freund in der Gruppe (Startwert +10 % pro Freund), sichtbar in der Lobby.
+
+### 4.2 Runde (eigener Place, eigener Server pro Gruppe)
+- Die Gruppe wird per Teleport auf einen **reservierten Server** nur für sie geschickt. Keine Fremden, faire Bestzeit.
+- Eine gemeinsame Halle pro Map. **Jeder Spieler hat seinen eigenen Wisch-Platz.** Geld, Roboter, Upgrades und der Fortschritt zur Million gehören der **ganzen Gruppe**.
+- Der Spielstand gehört dem **Gruppen-Leiter** (der die Runde erstellt hat). Mitspieler bekommen Glitzer, Erfolge und Gesamtzähler gutgeschrieben.
+- Wenn die Million erreicht ist: großer Abschluss-Moment, Zeit wird gewertet, nächste Map wird freigeschaltet, zurück in die Lobby.
+- **Studio-Test:** Teleport geht nur im veröffentlichten Spiel. Deshalb muss die Runde auch direkt in Studio startbar sein (Test-Schalter mit Standard-Map und Standard-Spielstand).
+
+### 4.3 Der Haufen
+In der Halle wächst ein **Haufen** aus geputzten, zusammengerollten Teppichen, der den Fortschritt zur Million zeigt (wie der Kartoffelberg in *Eine Million Kartoffeln schälen*). Er wächst stufenweise (vorgefertigte Haufen-Modelle in mehreren Größen). Darauf fallen ein paar echte Teppich-Rollen mit Physik, damit es lebendig aussieht. Pro Teppich gibt es **kein** eigenes Objekt.
+
+## 5. Spielablauf in der Runde
+
+### 5.1 Selbst wischen (Kern)
+- Der Spieler wischt mit Finger oder Maus über den Teppich. Wo das Werkzeug drüberfährt, wird es sichtbar sauber (freie Spur wie im Video).
+- Bei **90 % sauber** ist der Teppich fertig. Die letzten 10 % verschwinden mit einem Blitz-Effekt. Es gibt **sofort Geld**, der Teppich rollt sich zusammen und fliegt auf den Haufen, und der **nächste dreckige Teppich** kommt ohne Pause.
+- Ein besseres Werkzeug heißt eine **breitere Spur** und mehr Wirkung pro Wisch. Werkzeuge haben Upgrades (Breite, Tempo, Auszahlung).
+
+### 5.2 Automatisierung
+- Weitere **Teppich-Plätze** werden freigeschaltet und von **Robotern / Helfern** geputzt (sichtbar, billige Darstellung, siehe 8.2).
+- Helfer haben Upgrades (Tempo, Breite, Auszahlung) und es gibt bessere Modelle. Am Ende putzt die Halle fast von selbst. Der Weg dahin ist das Spiel.
+
+### 5.3 Abwechslung: alle 3–5 Minuten passiert etwas Neues
+Neues Werkzeug, neuer Helfer, neues Upgrade, **seltener Teppich** (Gold, Perser … viel mehr Geld), **Schaum-Sturm** (Event: viele Teppiche auf einmal halb sauber), **Dreck-Monster** (machen saubere Teppiche wieder dreckig, wegklatschen gibt Geld), **Fundstücke** im Teppich (Münzen, Ringe, Spielzeug → Sammel-Liste) und kleine **Quests**. Jede Map bekommt einen **Zeitplan**, der festlegt, was wann freigeschaltet wird. Er wird mit der Stoppuhr getestet.
+
+## 6. Maps
+
+Jede Map bringt eine neue **Umgebung**, eine neue **Putz-Mechanik** und eine neue **Automatisierungs-Stufe**. Sie ist ein eigener Lauf mit eigenem Werkzeug von vorne.
+
+| Map | Dauer (Gratis-Spieler, solo) | Neue Mechanik | Werkzeuge (Beispiel) | Automatisierung |
+|---|---|---|---|---|
+| 1 Wohnung | 1–1,5 h | Wischen (lernt jeder) | Zahnbürste → Schwamm → Premium-Schwamm → Bürste → Teppichreiniger | Saugroboter |
+| 2 Hotel | ca. 2 h | **Zwei Schritte wie im Video:** Schaum drauf, dann mit dem Abzieher Bahn für Bahn abziehen | Schaum-Kanister → Abzieher → Hochdruckreiniger | Putzwagen / Hotel-Personal |
+| 3 Palast (Update) | ca. 3 h | Fundstücke, riesige Muster-Teppiche | Bodenmaschine → Aufsitz-Maschine | Schaum-Drohnen |
+| 4+ (Updates) | länger | z. B. Schlamm-Festival, Raumstation | – | – |
+
+**Zum Release: Map 1 und Map 2**, beide richtig gut. Map 3 ist das erste große Update.
+
+**Was über Läufe und Maps hinweg bleibt:** geschaffte Maps, Bestzeiten, Gesamtzähler aller Teppiche, **Glitzer** (zweite Währung), dauerhafte Glitzer-Upgrades, Fundstücke und Sammel-Liste, Erfolge, Titel, alle Robux-Käufe.
+**Was pro Lauf neu startet:** Geld, Werkzeuge, Helfer und ihre Upgrades.
+
+**Glitzer:** wird in jedem Lauf verdient (Fortschritt, seltene Teppiche, Map geschafft, Bestzeit, Tägliche Missionen). In der Lobby kauft man damit kleine **dauerhafte Boni** („Verbesserungen“, z. B. +5 % Geld, mehr Startgeld, höhere Glückschance).
+
+## 6b. Lobby-Systeme im Detail
+
+- **Zahnbürsten-Challenge** (dem Nutzer besonders wichtig): eigenes Startfeld in der Lobby. Die Wohnung muss **nur mit der Zahnbürste** geschafft werden: keine anderen Werkzeuge, keine Helfer. Glitzer-Upgrades und Werkzeug-Upgrades der Zahnbürste zählen weiter. Solo oder mit Freunden, der Fortschritt wird gespeichert. Eine **Tafel in der Lobby** zeigt, wie weit alle gekommen sind (%). Belohnung: ein besonderer Titel (z. B. „Zahnbürsten-Legende“) **plus die Wirkung aller Gamepasses für immer**. Später bekommt jede Map ihre eigene Challenge (z. B. Hotel nur mit dem Schwamm).
+- **Erfolge:** pro Map ein Tab, ca. 15–20 Erfolge pro Map mit 1–3 Sternen (z. B. „Erster Teppich“, „Erster Roboter“, „100.000 Teppiche“, „Seltenen Teppich gefunden“). Jeder Erfolg gibt Glitzer und muss mit „Abholen“ eingesammelt werden. Ein rotes Ausrufezeichen am Lobby-Button zeigt, dass etwas bereitliegt.
+- **Tägliche Missionen:** 3 Aufgaben pro Tag mit Zurücksetz-Timer (z. B. „Putze 5.000 Teppiche“, „Klatsche 25 Dreck-Monster weg“, „Finde einen seltenen Teppich“), Belohnung Glitzer, steigend mit der Schwierigkeit.
+- **Verbesserungen (mit Glitzer):** je 10 Stufen: Startgeld, Geld-Boost (+% auf alles), Glitzer-Boost (+% Glitzer), Glück (seltene Teppiche öfter). Daneben Glitzer-Pakete für Robux.
+
+## 7. Robux-Shop
+
+Prinzip: **„Für immer, bei jedem Lauf“**, weil man Maps neu startet, damit sich Käufe immer wieder lohnen.
+
+- **Pakete:** Starter (sehr billig, nur für neue Spieler, mit Timer und durchgestrichenem Preis) · „Beliebt“ · „Bester Wert“, jeweils mit Glitzer, Startgeld und einem dauerhaften Item.
+- **Pässe (für immer):** 2× Geld · 2× Glitzer · Auto-Wischen (eigener Platz putzt sich mit ca. 70 % Hand-Tempo, solange man in der Runde ist) · VIP (Kosmetik + kleiner Bonus) · Glücks-Pass (seltene Teppiche öfter).
+- **Werkzeuge „Beginne jeden Lauf damit“:** z. B. jeden Lauf direkt mit dem Premium-Schwamm starten.
+- **Helfer „bei jedem Lauf“:** z. B. jeden Lauf mit einem Saugroboter starten.
+- **Developer Products (wiederholbar):** Startgeld „für deinen nächsten Lauf“ · „X Minuten deines Einkommens sofort“ (in der Runde, skaliert mit dem Einkommen) · Booster (15–30 Min ×3) · Glitzer-Pakete.
+- **Verkaufs-Tricks:** Schilder „Neuer Spieler“, „Beliebt“, „Bester Wert“, „1,5× Wert“ · Shop-Hinweis, wenn knapp Geld fürs nächste Werkzeug fehlt.
+- Robux-Käufe gelten für den Käufer. In der Gruppe profitiert die Gruppe von „für die Runde“-Effekten des Käufers (z. B. sein Startwerkzeug, sein 2× Geld auf seinen Ertrag).
+
+**Regeln (Pflicht):**
+- Glücks-Pass = bezahltes Glück: Wahrscheinlichkeiten in % vor dem Kauf anzeigen, über `PolicyService:GetPolicyInfoForPlayerAsync` → `ArePaidRandomItemsRestricted` für betroffene Spieler verstecken und serverseitig sperren.
+- Keine Lootboxen gegen Robux.
+- Jeder Kauf läuft serverseitig über `ProcessReceipt`, sicher gegen Doppel-Gutschrift und Verlust. Käufe in der Lobby und in der Runde werden beide unterstützt.
+
+## 8. Technik
+
+### 8.1 Gewählter Weg: alles selbst gebaut, Code als Dateien (Weg A)
+- **Rojo** spiegelt den Code aus dem Projektordner in Roblox Studio. **Zwei Places** (Lobby, Runde) in einem Spiel mit gemeinsamem Code (`shared`).
+- Eigenes **Git-Repository** im Projektordner (bisher hängt er im Git des Benutzerordners).
+- Alles **selbst gebaut**, keine LihFolk-Bausteine.
+- Luau `--!strict`. Tests für reine Logik (Wirtschaft, Formeln, Zeitplan).
+- Map, Modelle und Effekt-Objekte leben in den Place-Dateien. Code lebt nur in Dateien.
+
+**Verworfen:** B – direkt in Studio (KIs überschreiben sich, keine Versionen). C – fertige LihFolk-Bausteine (der Nutzer will alles selbst und richtig bauen).
+
+### 8.2 Wisch-Technik
+- Eigener Wisch-Platz: **`EditableImage`** als Dreck-Maske, live bemalt. **Genau eines pro Gerät.**
+- `AssetService:CreateEditableImage` kann auf schwachen Geräten `nil` liefern. Dann greift eine **Ersatzdarstellung** (Raster aus Feldern), gleich gut spielbar. Ein **Debug-Schalter** erzwingt die Ersatzdarstellung zum Testen.
+- Map 2 (Schaum + Abzieher) braucht zwei Schritte auf derselben Maske. Das wird **früh als Prototyp getestet**.
+- **Mitspieler-Plätze und Helfer-Plätze** nutzen die billige Darstellung (Fortschritt in Stufen bzw. wachsende saubere Fläche), keine Live-Bildbearbeitung.
+
+### 8.3 Server entscheidet, Client zeigt
+- Der Server besitzt alle Werte (Geld, Fortschritt, Werkzeuge, Helfer, Glitzer, Käufe, Zeit).
+- Der Client meldet „Teppich fertig“. Der Server prüft die **Mindestzeit für das aktuelle Werkzeug**. Zu schnelle Meldungen werden ignoriert. Die Bestzeit wird vom Server gemessen.
+- Helfer- und Auto-Wisch-Ertrag rechnet nur der Server.
+- Alle Remotes werden serverseitig geprüft und gedrosselt.
+- **Kein Offline-Putzen** (passt nicht zu Läufen mit Bestzeit). Die Zeit läuft nur, solange die Runde läuft.
+
+### 8.4 Speichern
+- Spieler-Daten (Glitzer, Upgrades, Freischaltungen, Bestzeiten, Erfolge, Käufe) und **Spielstände** (pro Map 3 Slots, gehören dem Gruppen-Leiter) in DataStores mit Schlüsseln nach dem Muster `User_{UserId}` (RTBF), `userIds` immer mitgeben.
+- Session-Lock, Autosave, Speichern beim Verlassen und bei `BindToClose`, Wiederholung bei Fehlern, Versionsfeld für Migrationen.
+- Teleport-Übergabe Lobby → Runde: Map, Slot und Gruppe als TeleportData plus Server-Prüfung (der Rundenserver lädt den Slot selbst aus dem DataStore und vertraut den Client-Daten nicht).
+
+### 8.5 Aktuelle Roblox-Systeme
+- Eingabe über das **Input Action System**. UI-Umschaltung über `UserInputService.PreferredInput`.
+- Bestenlisten über `OrderedDataStore` (Bestzeit pro Map Solo/Team, Gesamt-Teppiche). Registrierung in Creator Hub durch den Nutzer.
+- Sound über die neue Audio-API (`AudioPlayer` usw.).
+- Reservierte Server über `TeleportService` (`ReserveServer`/`TeleportAsync`).
+
+## 9. Aufgabenverteilung
+
+| Wer | Was |
+|---|---|
+| **Claude (Manager)** | Plan, Aufgaben verteilen, Schnittstellen festlegen, Ergebnisse in Studio prüfen, Brainstorming mit dem Nutzer |
+| **Claude Opus, mittel (Backend)** | Server-Logik, Wirtschaft und Zeitplan, Speichern und Spielstände, Lobby-Gruppen und Teleport, Käufe/Receipts, Glitzer-Upgrades, Helfer-Logik, Events (Sturm, Monster), Remotes inkl. Prüfung, Bestenlisten, Tests |
+| **GPT-6.2 Astra, mittel (Frontend, große Aufgaben)** | UI (HUD, Lobby-Menüs, Shop, Spielstände, Abschluss), Wisch-Darstellung und Effekte, Animationen, Sounds einbinden, Maps bauen, 3D-Modelle in Blender inkl. Import, Haufen |
+| **GPT-6.1 Terra (Frontend, Feinschliff)** | kleine UI-Bugs, Pixel/Farben, kleine visuelle Fixes |
+
+**Arbeitsregeln:**
+- Ein Test am 2026-12-13 hat bestätigt, dass GPT aus T3 über die Roblox-Studio-Verbindung arbeiten kann. Ob GPT Blender steuern kann, wird vor der ersten Modell-Aufgabe getestet. Falls nicht, baut der Nutzer die Modelle mit ChatGPT außerhalb.
+- Alle arbeiten im selben Git-Repo: Backend in `src/*/server` und `src/shared`, Frontend in `src/*/client` sowie Maps und Modelle in den Place-Dateien.
+- Das Backend legt **zuerst die Schnittstelle** fest (Remotes, Datenformat, Konfig-Tabellen). Das Frontend baut dagegen.
+- Alle Spielwerte (Preise, Tempo, Zeitplan, Schwellen) stehen in **Konfig-Dateien**, eine pro Map plus eine globale.
+- **Blender-Import-Checkliste** pro Modell: Farben/Materialien, Ausrichtung, Maßstab, Pivot, Kollision, Dreiecks-Budget.
+- Nach jedem Block testet der Manager in Studio (Play-Test, Konsole, Screenshot), bevor der nächste startet.
+
+## 10. Umfang
+
+**Release (Version 1):** Lobby mit Startfeldern, Gruppen 1–4, Map-Auswahl, 3 Spielstände pro Map · Map 1 Wohnung + Map 2 Hotel komplett (Wischen, Werkzeuge, Helfer, Upgrades, Haufen, seltene Teppiche, Schaum-Sturm, Dreck-Monster, Abschluss) · Glitzer und dauerhafte Verbesserungen · Freund-Boost · Bestenlisten (Bestzeit Solo/Team pro Map, Gesamt-Teppiche) · kompletter Shop · Tägliche Missionen · Erfolge · Zahnbürsten-Challenge mit Lobby-Tafel · Tutorial für die erste Minute · sicheres Speichern.
+
+**Nach Release:** Map 3 Palast mit Fundstücken und Sammel-Liste, weitere Maps, Events (z. B. Weihnachten), Codes, Challenges.
+
+**Kürzungs-Reihenfolge, falls die Zeit knapp wird** (zuerst gekürzt): Erfolge → Tägliche Missionen → Dreck-Monster → Schaum-Sturm → Map 2 (dann Release nur mit Map 1, Map 2 als erstes Update). Nie gekürzt: Wischen, Werkzeuge, Helfer, Haufen, Lobby/Gruppen, Shop, Speichern, Tutorial.
+
+**Nicht-Ziele:** Offline-Putzen, Handel, Kämpfe oder Stehlen, Lootboxen gegen Robux, Fremde in der eigenen Runde.
+
+**Anti-Ziele (Fehlschlag, auch wenn es läuft):**
+- Die erste Minute ist langweilig, oder es passiert 5+ Minuten nichts Neues.
+- Das Wischen ruckelt auf dem Handy.
+- Map 1 ohne Bezahlen ist deutlich länger als 1,5 h oder fühlt sich unmöglich an.
+- Ein Kauf geht verloren oder ein Spielstand verschwindet.
+
+## 10b. Entscheidungen des Managers (nach Prüfung, vom Nutzer gegenzuchecken)
+
+- **Wer darf auf ein Startfeld:** Jeder in der Lobby darf dazukommen (hilft, Gruppen zu füllen). Der Leiter kann das Feld auf „nur Freunde“ stellen. Der **Freund-Boost** zählt nur echte Roblox-Freunde. „Keine Fremden in der Runde“ heißt: Nach dem Start kann niemand mehr in den reservierten Server.
+- **Was Mitspieler behalten:** Wer beim Abschluss dabei ist, bekommt die **nächste Map freigeschaltet**, eine **Team-Bestzeit**, Glitzer, Erfolge und den Gesamtzähler. Den Spielstand behält nur der Leiter.
+- **Leiter verlässt die Runde:** Die Runde wird sofort gespeichert. Die anderen bekommen einen 30-Sekunden-Hinweis und kehren in die Lobby zurück (Glitzer usw. behalten sie). Es gibt keinen Leiter-Wechsel, das hält Speichern und Session-Lock einfach und sicher.
+- **Was „1 Million Teppiche“ zählt:** ein abstrakter Zähler. Werkzeug- und Helfer-Upgrades erhöhen die **Teppiche pro Aktion** (ein Helfer der höchsten Stufe schafft z. B. 50 Teppiche pro Durchgang). Das Upgrade „Auszahlung“ erhöht nur das Geld, das Upgrade „Menge“ die Teppiche. Spät im Lauf kommen so hunderte pro Sekunde zusammen.
+- **Käufe in der Gruppe:** Das Geld ist gemeinsam. **Geld-Multiplikatoren gelten für die ganze Gruppe, und zwar der beste in der Gruppe** (hat einer 2× Geld, bekommt das Team 2×). Das ist ein Kaufargument („dein Team profitiert“) und braucht keine Einzel-Buchhaltung. Gekaufte Start-Werkzeuge gelten für den Käufer. Gekaufte Start-Helfer jedes Spielers werden alle aufgestellt. „X Minuten Einkommen“ nimmt das Gruppen-Einkommen. Booster stapeln sich nicht (der stärkste gilt, die Laufzeit addiert sich).
+- **Bestenliste und Bezahlen:** eine gemeinsame Bestenliste pro Map und Modus (Solo/Team). Schneller sein durch Kaufen ist Teil des Angebots.
+- **Solo/Team-Wertung:** Ein Spielstand zählt als „Team“, sobald jemals mehr als ein Spieler darin war.
+- **Veröffentlichung:** Für das echte Spiel wird ein **neues Spiel** (Experience) im Konto des Nutzers angelegt, mit zwei Places (Lobby, Runde). Der Place „12132026_1“ bleibt Testplatz. Gamepasses und Products werden dort angelegt, und ihre IDs kommen in die Konfig.
+- **Gruppengröße und Tempo (entschieden: leichte Bremse):** Das Ziel bleibt 1.000.000. Jeder Spieler wischt an seinem eigenen Platz, aber das Gruppeneinkommen wird gedämpft: zu zweit ca. 1,6×, zu dritt ca. 2,1×, zu viert ca. 2,5× so schnell wie solo. Die Wohnung dauert zu viert also gut 30–40 Minuten statt 1–1,5 h. Die genauen Faktoren stehen in der globalen Config und werden mit der Stoppuhr getestet.
+
+## 11. Bewusst dem Bauenden überlassen
+- Genaue Preise, Kurven und der konkrete Zeitplan pro Map (Leitplanken: erstes Upgrade < 30 s, alle 3–5 Min etwas Neues, Map-Dauern aus Abschnitt 6).
+- Robux-Preise (Orientierung an der Gattung: 29–699).
+- Anzahl und Namen von Werkzeugen, Helfern und Teppich-Sorten pro Map.
+- Map-Layouts, Lobby-Layout, Haufen-Stufen.
+- Aufteilung des Codes in Module.
