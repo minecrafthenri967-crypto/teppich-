@@ -36,7 +36,7 @@ local function new(root: Frame)
 	layout.Padding = UDim.new(0,4)
 	layout.Parent = list
 	local snapshot: Types.RunSnapshot? = nil
-	local pending = false
+	local pendingUntil = 0 -- one purchase in flight; cleared by the next State or after 1.5 s
 	local function section(target: string, title: string, stats: {string}, defs: {[string]: Types.UpgradeDef})
 		local heading = Style.label(list, title, offset(0,0), UDim2.new(1,-8,0,32), 23)
 		heading.TextColor3 = Style.gold
@@ -51,8 +51,8 @@ local function new(root: Frame)
 			local gradient = button.UIGradient :: UIGradient
 			local green = gradient.Color
 			button.Activated:Connect(function()
-				if pending or not button.Interactable then return end
-				pending = true
+				if os.clock() < pendingUntil or not button.Interactable then return end
+				pendingUntil = os.clock() + 1.5
 				caption.Text = Texts.hud_wait
 				button.Interactable = false
 				buy:FireServer(target, stat)
@@ -84,16 +84,16 @@ local function new(root: Frame)
 		helpers[def.id] = section(def.id, Texts["helper_" .. def.id], {"speed","payout","amount"}, Map.helperUpgrades)
 	end
 	local function render(state: Types.RunSnapshot)
-		tool(Texts["tool_" .. state.toolId], state.toolLevels, state.money, state.finished)
+		tool(Texts["tool_" .. state.toolId] or state.toolId, state.toolLevels, state.money, state.finished)
 		for id, update in helpers do
 			local helper = state.helpers[id]
-			update(Texts["helper_" .. id], if helper and helper.count > 0 then helper else nil, state.money, state.finished)
+			update(Texts["helper_" .. id] or id, if helper and helper.count > 0 then helper else nil, state.money, state.finished)
 		end
 	end
 	return {
 		update = function(state: Types.RunSnapshot)
 			snapshot = state
-			pending = false
+			pendingUntil = 0
 			if panel.Visible then render(state) end
 		end,
 		toggle = function()
