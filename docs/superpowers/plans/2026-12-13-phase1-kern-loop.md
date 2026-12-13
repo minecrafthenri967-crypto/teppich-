@@ -266,7 +266,8 @@ expect.near(Economy.groupMultiplier(9), 0.625)  -- clamped
 - Produces (exakte Namen, Server und Client suchen danach):
   - `Workspace.Hall.Stations.Station1..Station4` (Model), je mit Part `Carpet` (flach, Oberseite = Wischfläche, Größe ca. 8×0,2×6 Studs), Part `Stand` (wo der Spieler steht) und Part `CameraPoint` (Kamera-Position, schaut auf `Carpet`)
   - `Workspace.Hall.HelperSpots.Spot1..Spot12` (Model mit Part `Carpet`) – billige Darstellung für Helfer
-  - `Workspace.Hall.Pile.Stage1..Stage6` (Model) – Haufen-Stufen von klein bis riesig, alle anfangs unsichtbar
+  - `Workspace.Hall.Pile.Stage1..Stage5` (Model) – Haufen-Stufen von klein bis riesig wie in `docs/references/map1/haufen.jpg`, alle anfangs unsichtbar
+- Referenzbilder: `docs/references/map1/halle.jpg` (Gesamtlook), `wischplatz.jpg` (Station: Teppich + türkise Fußmatte = `Stand`), `haufen.jpg` (5 Stufen). Die Sprüh-Maschinen aus `halle.jpg` werden **nicht** gebaut: der Spieler wischt selbst, an der Station liegen nur Teppich und Fußmatte.
   - `Workspace.Hall.PileDrop` (Part) – wo gerollte Teppiche hinfliegen
 - Freundlicher, einfacher Look nach Spec §3 (Grow-a-Garden-Richtung), nur Platzhalter aus Parts; Blender kommt in Phase 4.
 
