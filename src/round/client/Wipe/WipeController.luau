@@ -1,0 +1,151 @@
+--!strict
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local RunService = game:GetService("RunService")
+local Tweens = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+local Shared = game.ReplicatedStorage.Shared
+local Net = require(Shared.Net)
+local Types = require(Shared.Types)
+local Global = require(Shared.Config.Global)
+local Format = require(Shared.Format)
+local Texts = require(Shared.Texts)
+local WipeGrid = require(Shared.WipeGrid)
+local GridRenderer = require(script.Parent.GridRenderer)
+local MaskRenderer = require(script.Parent.MaskRenderer)
+
+local WipeController = {}
+
+function WipeController.start()
+	local player = Players.LocalPlayer
+	local snapshot: Types.RunSnapshot? = nil
+	Net.get("State").OnClientEvent:Connect(function(state) snapshot = state end)
+	local hall = workspace:WaitForChild("Hall")
+	local stations = hall:WaitForChild("Stations")
+	local station: Instance? = nil
+	repeat
+		for _, candidate in stations:GetChildren() do
+			if candidate:GetAttribute("OwnerUserId") == player.UserId then station = candidate break end
+		end
+		if not station then task.wait(0.1) end
+	until station
+	local carpet = station:WaitForChild("Carpet") :: BasePart
+	local stand = station:WaitForChild("Stand") :: BasePart
+	local point = station:WaitForChild("CameraPoint") :: BasePart
+	local drop = hall:WaitForChild("PileDrop") :: BasePart
+	local function place(character: Model)
+		local root = character:WaitForChild("HumanoidRootPart") :: BasePart
+		root.Anchored = true
+		character:PivotTo(stand.CFrame * CFrame.new(0, 3, 0))
+		local function hide(part: Instance)
+			if part:IsA("BasePart") or part:IsA("Decal") then part.Transparency = 1 end
+		end
+		character.DescendantAdded:Connect(hide)
+		for _, part in character:GetDescendants() do hide(part) end
+	end
+	player.CharacterAdded:Connect(place)
+	GuiService.TouchControlsEnabled = false
+	if player.Character then task.spawn(place, player.Character) end
+	RunService:BindToRenderStep("WipeCamera", Enum.RenderPriority.Camera.Value + 1, function()
+		local camera = workspace.CurrentCamera
+		if camera then
+			camera.CameraType = Enum.CameraType.Scriptable
+			camera.CFrame = point.CFrame
+			camera.FieldOfView = math.deg(2 * math.atan(math.max(0.39, 0.49 * camera.ViewportSize.Y / math.max(1, camera.ViewportSize.X))))
+		end
+	end)
+	local size = Global.gridSize
+	local renderer = (not Global.debugForceGridFallback and MaskRenderer.new(carpet, size)) or GridRenderer.new(carpet, size)
+	local grid = WipeGrid.new(size)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = {carpet}
+	local active: InputObject? = nil
+	local previous: Vector2? = nil
+	local started = os.clock()
+	local awaitingReward = false
+	local done = Net.get("CarpetDone")
+
+	local function sample(input: InputObject)
+		local state = snapshot
+		local camera = workspace.CurrentCamera
+		if not state or state.finished or not camera then return end
+		local inset = GuiService:GetGuiInset()
+		local ray = camera:ViewportPointToRay(input.Position.X + inset.X, input.Position.Y + inset.Y)
+		local hit = workspace:Raycast(ray.Origin, ray.Direction * 100, params)
+		if not hit then previous = nil return end
+		local pos = carpet.CFrame:PointToObjectSpace(hit.Position)
+		-- A Top SurfaceGui runs right toward -Z and down toward +X.
+		local uv = Vector2.new(0.5 - pos.Z / carpet.Size.Z, 0.5 + pos.X / carpet.Size.X)
+		local from = previous or uv
+		renderer:apply(grid:paintStroke(from.X, from.Y, uv.X, uv.Y, state.brushRadius))
+		previous = uv
+	end
+	UIS.InputBegan:Connect(function(input, processed)
+		if active or processed then return end
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			active = input
+			sample(input)
+		end
+	end)
+	UIS.InputChanged:Connect(function(input, processed)
+		if active and (input == active or (active.UserInputType == Enum.UserInputType.MouseButton1
+			and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+			if processed then previous = nil else sample(input) end
+		end
+	end)
+	UIS.InputEnded:Connect(function(input)
+		if input == active then active = nil previous = nil end
+	end)
+	UIS.WindowFocusReleased:Connect(function() active = nil previous = nil end)
+	Net.get("Reward").OnClientEvent:Connect(function(money)
+		awaitingReward = false
+		started = os.clock()
+		local popup = Instance.new("BillboardGui")
+		popup.Size = UDim2.fromOffset(150, 42)
+		popup.StudsOffsetWorldSpace = Vector3.yAxis
+		popup.AlwaysOnTop = true
+		popup.Parent = carpet
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.TextScaled = true
+		label.TextStrokeTransparency = 0.3
+		label.TextColor3 = Color3.fromRGB(255, 227, 98)
+		label.Text = `+{Format.money(money)} {Texts.hud_money}`
+		label.Parent = popup
+		Tweens:Create(popup, TweenInfo.new(0.8), {StudsOffsetWorldSpace = Vector3.yAxis * 3}):Play()
+		Debris:AddItem(popup, 0.8)
+	end)
+	RunService.Heartbeat:Connect(function()
+		local state = snapshot
+		if not state or state.finished or awaitingReward or grid:coverage() < Global.cleanThreshold
+			or os.clock() - started < state.minWipeSeconds then return end
+		awaitingReward = true
+		renderer:apply(grid:clearAll())
+		done:FireServer()
+		local roll = Instance.new("Part")
+		roll.Shape = Enum.PartType.Cylinder
+		roll.Material = Enum.Material.Fabric
+		roll.Color = Color3.fromRGB(241, 194, 110)
+		roll.Size = Vector3.new(carpet.Size.X, 0.65, 0.65)
+		roll.Anchored = true
+		roll.CanCollide = false
+		roll.CanQuery = false
+		roll.CFrame = carpet.CFrame * CFrame.new(0, 0.4, 0)
+		roll.Parent = workspace
+		local flash = Instance.new("Highlight")
+		flash.FillColor = Color3.new(1, 1, 1)
+		flash.OutlineTransparency = 1
+		flash.Parent = roll
+		Tweens:Create(flash, TweenInfo.new(0.2), {FillTransparency = 1}):Play()
+		Tweens:Create(roll, TweenInfo.new(0.55), {CFrame = drop.CFrame * CFrame.Angles(math.pi, 0, 0)}):Play()
+		Debris:AddItem(roll, 0.55)
+		previous = nil
+		grid:reset()
+		renderer:resetDirty()
+	end)
+end
+
+return WipeController
