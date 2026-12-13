@@ -20,4 +20,5 @@ return {
 	button_buy = "Kaufen",
 	button_tooExpensive = "Zu teuer",
 	button_max = "Max",
+	wipe_standUp = "Aufstehen",
 }

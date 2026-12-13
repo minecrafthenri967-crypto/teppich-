@@ -35,27 +35,6 @@ function WipeController.start()
 	local stand = station:WaitForChild("Stand") :: BasePart
 	local point = station:WaitForChild("CameraPoint") :: BasePart
 	local drop = hall:WaitForChild("PileDrop") :: BasePart
-	local function place(character: Model)
-		local root = character:WaitForChild("HumanoidRootPart") :: BasePart
-		root.Anchored = true
-		character:PivotTo(stand.CFrame * CFrame.new(0, 3, 0))
-		local function hide(part: Instance)
-			if part:IsA("BasePart") or part:IsA("Decal") then part.Transparency = 1 end
-		end
-		character.DescendantAdded:Connect(hide)
-		for _, part in character:GetDescendants() do hide(part) end
-	end
-	player.CharacterAdded:Connect(place)
-	GuiService.TouchControlsEnabled = false
-	if player.Character then task.spawn(place, player.Character) end
-	RunService:BindToRenderStep("WipeCamera", Enum.RenderPriority.Camera.Value + 1, function()
-		local camera = workspace.CurrentCamera
-		if camera then
-			camera.CameraType = Enum.CameraType.Scriptable
-			camera.CFrame = point.CFrame
-			camera.FieldOfView = math.deg(2 * math.atan(math.max(0.39, 0.49 * camera.ViewportSize.Y / math.max(1, camera.ViewportSize.X))))
-		end
-	end)
 	local size = Global.gridSize
 	local renderer: any = (not Global.debugForceGridFallback and MaskRenderer.new(carpet, size)) or GridRenderer.new(carpet, size)
 	-- A failing EditableImage call (memory, security) must not break the wipe loop: fall back to the grid for good.
@@ -79,6 +58,86 @@ function WipeController.start()
 	local done = Net.get("CarpetDone")
 
 	local cursor = ToolCursor.new(carpet, size)
+
+	-- Wipe mode: the player walks freely; standing on the own mat zooms onto the carpet and enables wiping.
+	local inWipe = false
+	local mustLeave = false -- after "Aufstehen" the player has to step off the mat before it works again
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "WipeModeGui"
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	gui.Parent = player:WaitForChild("PlayerGui")
+	local standUp = Instance.new("TextButton")
+	standUp.AnchorPoint = Vector2.new(0.5, 1)
+	standUp.Position = UDim2.new(0.5, 0, 1, -20)
+	standUp.Size = UDim2.fromOffset(190, 56)
+	standUp.BackgroundColor3 = Color3.fromRGB(255, 140, 40)
+	standUp.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+	standUp.TextScaled = true
+	standUp.TextColor3 = Color3.new(1, 1, 1)
+	standUp.Text = Texts.wipe_standUp
+	standUp.Visible = false
+	standUp.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = standUp
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = Color3.fromRGB(60, 30, 10)
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = standUp
+
+	local function setHidden(hidden: boolean)
+		local character = player.Character
+		if not character then return end
+		for _, d in character:GetDescendants() do
+			if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = hidden and 1 or 0 end
+		end
+	end
+	local function onMat(): boolean
+		local character = player.Character
+		-- lihfolk-ignore: findfirstchild-chain (result is nil-checked on the next line)
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then return false end
+		local rel = stand.CFrame:PointToObjectSpace(root.Position)
+		return math.abs(rel.X) <= stand.Size.X / 2 + 0.6 and math.abs(rel.Z) <= stand.Size.Z / 2 + 0.6
+			and rel.Y > -1 and rel.Y < 6
+	end
+	local function setMode(on: boolean)
+		if inWipe == on then return end
+		inWipe = on
+		standUp.Visible = on
+		GuiService.TouchControlsEnabled = not on
+		if not on then
+			active = nil
+			previous = nil
+			cursor:hide()
+			setHidden(false)
+			local camera = workspace.CurrentCamera
+			if camera then
+				camera.CameraType = Enum.CameraType.Custom
+				camera.FieldOfView = 70
+			end
+		end
+	end
+	standUp.Activated:Connect(function()
+		mustLeave = true
+		setMode(false)
+	end)
+	RunService:BindToRenderStep("WipeCamera", Enum.RenderPriority.Camera.Value + 1, function()
+		local on = onMat()
+		if not on then mustLeave = false end
+		setMode(on and not mustLeave)
+		if not inWipe then return end
+		setHidden(true) -- re-applied every frame because the default camera scripts also write it
+		local camera = workspace.CurrentCamera
+		if camera then
+			camera.CameraType = Enum.CameraType.Scriptable
+			camera.CFrame = point.CFrame
+			camera.FieldOfView = math.deg(2 * math.atan(math.max(0.39, 0.49 * camera.ViewportSize.Y / math.max(1, camera.ViewportSize.X))))
+		end
+	end)
+
 	local function cast(input: InputObject): RaycastResult?
 		local camera = workspace.CurrentCamera
 		if not camera then return nil end
@@ -89,13 +148,14 @@ function WipeController.start()
 	-- Mouse hover shows the tool before pressing; touch only shows it while the finger is down.
 	local function hover(input: InputObject)
 		local state = snapshot
+		if not inWipe then return end
 		local hit = state and not state.finished and cast(input)
 		if state and hit then cursor:show(hit.Position, state.brushRadius, state.toolId, false) else cursor:hide() end
 	end
 
 	local function sample(input: InputObject)
 		local state = snapshot
-		if not state or state.finished then return end
+		if not inWipe or not state or state.finished then return end
 		local hit = cast(input)
 		if not hit then previous = nil cursor:hide() return end
 		cursor:show(hit.Position, state.brushRadius, state.toolId, previous ~= nil)
@@ -107,7 +167,7 @@ function WipeController.start()
 		previous = uv
 	end
 	UIS.InputBegan:Connect(function(input, processed)
-		if active or processed then return end
+		if active or processed or not inWipe then return end
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
 			active = input
 			sample(input)
