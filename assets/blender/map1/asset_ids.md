@@ -23,3 +23,4 @@
 | tree_outside | Model | 91495635177289 |
 | rug_clean.png | Image | 99202849926599 |
 | rug_dirt.png | Image | 133064224574492 |
+| toothbrush | Model | 132631676724092 |

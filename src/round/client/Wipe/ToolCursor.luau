@@ -1,0 +1,83 @@
+--!strict
+-- The held tool: its model hovers with the bristle tips on the pointer hit point,
+-- a flat ring shows exactly the area that gets cleaned, and it wiggles while scrubbing.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ToolCursor = {}
+
+local FOOTPRINT_WIDTH = 0.429 -- toothbrush tuft width in studs at model scale 1 (assets/blender/tools/REPORT.md)
+local HANDLE_YAW = math.rad(115)
+
+function ToolCursor.new(carpet: BasePart, gridSize: number)
+	local toolsFolder = ReplicatedStorage:WaitForChild("Tools", 10)
+	local model: Model? = nil
+	local modelId = ""
+	local ring = Instance.new("Part")
+	ring.Name = "WipeFootprint"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CastShadow = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = Color3.fromRGB(255, 255, 255)
+	ring.Transparency = 1
+	ring.Parent = workspace
+	-- One grid cell in studs, averaged over both axes (the rug is 8 x 6, the grid square).
+	local cellStuds = (carpet.Size.X + carpet.Size.Z) / 2 / gridSize
+	local wiggle = 0
+
+	local function ensureModel(toolId: string)
+		if modelId == toolId and model then return end
+		if model then model:Destroy() model = nil end
+		modelId = toolId
+		local source = toolsFolder and (toolsFolder:FindFirstChild(toolId) or toolsFolder:FindFirstChild("toothbrush"))
+		if source and source:IsA("Model") then
+			local clone = source:Clone()
+			for _, d in clone:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanCollide = false
+					d.CanQuery = false
+					d.CastShadow = false
+				end
+			end
+			clone.Parent = workspace
+			model = clone
+		end
+	end
+
+	local self = {}
+
+	-- hit: world point on the carpet; radiusCells: cleaning radius; moving: pointer moved since last frame
+	function self.show(_, hit: Vector3, radiusCells: number, toolId: string, moving: boolean)
+		ensureModel(toolId)
+		local radius = radiusCells * cellStuds
+		local up = carpet.CFrame.UpVector
+		ring.Size = Vector3.new(0.02, radius * 2, radius * 2)
+		ring.CFrame = CFrame.new(hit + up * 0.03) * CFrame.fromMatrix(Vector3.zero, up, carpet.CFrame.RightVector)
+		ring.Transparency = 0.55
+		if model then
+			model:ScaleTo(math.max(0.2, radius * 2 / FOOTPRINT_WIDTH))
+			if moving then wiggle += 0.9 end
+			local angle = math.sin(wiggle) * math.rad(8)
+			-- Model pivot = bristle tips, handle along -X: yaw 115° points the handle toward the player, slightly right.
+			model:PivotTo(CFrame.new(hit) * carpet.CFrame.Rotation * CFrame.Angles(0, HANDLE_YAW + angle, 0))
+		end
+	end
+
+	function self.hide(_)
+		ring.Transparency = 1
+		if model then model:PivotTo(CFrame.new(0, -500, 0)) end
+	end
+
+	function self.destroy(_)
+		ring:Destroy()
+		if model then model:Destroy() end
+	end
+
+	self:hide()
+	return self
+end
+
+return ToolCursor

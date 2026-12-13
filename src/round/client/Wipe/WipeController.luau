@@ -14,6 +14,7 @@ local Texts = require(Shared.Texts)
 local WipeGrid = require(Shared.WipeGrid)
 local GridRenderer = require(script.Parent.GridRenderer)
 local MaskRenderer = require(script.Parent.MaskRenderer)
+local ToolCursor = require(script.Parent.ToolCursor)
 
 local WipeController = {}
 
@@ -77,14 +78,27 @@ function WipeController.start()
 	local awaitingSince = 0
 	local done = Net.get("CarpetDone")
 
-	local function sample(input: InputObject)
-		local state = snapshot
+	local cursor = ToolCursor.new(carpet, size)
+	local function cast(input: InputObject): RaycastResult?
 		local camera = workspace.CurrentCamera
-		if not state or state.finished or not camera then return end
+		if not camera then return nil end
 		local inset = GuiService:GetGuiInset()
 		local ray = camera:ViewportPointToRay(input.Position.X + inset.X, input.Position.Y + inset.Y)
-		local hit = workspace:Raycast(ray.Origin, ray.Direction * 100, params)
-		if not hit then previous = nil return end
+		return workspace:Raycast(ray.Origin, ray.Direction * 100, params)
+	end
+	-- Mouse hover shows the tool before pressing; touch only shows it while the finger is down.
+	local function hover(input: InputObject)
+		local state = snapshot
+		local hit = state and not state.finished and cast(input)
+		if state and hit then cursor:show(hit.Position, state.brushRadius, state.toolId, false) else cursor:hide() end
+	end
+
+	local function sample(input: InputObject)
+		local state = snapshot
+		if not state or state.finished then return end
+		local hit = cast(input)
+		if not hit then previous = nil cursor:hide() return end
+		cursor:show(hit.Position, state.brushRadius, state.toolId, previous ~= nil)
 		local pos = carpet.CFrame:PointToObjectSpace(hit.Position)
 		-- A Top SurfaceGui runs right toward -Z and down toward +X.
 		local uv = Vector2.new(0.5 - pos.Z / carpet.Size.Z, 0.5 + pos.X / carpet.Size.X)
@@ -103,10 +117,16 @@ function WipeController.start()
 		if active and (input == active or (active.UserInputType == Enum.UserInputType.MouseButton1
 			and input.UserInputType == Enum.UserInputType.MouseMovement)) then
 			if processed then previous = nil else sample(input) end
+		elseif not active and input.UserInputType == Enum.UserInputType.MouseMovement then
+			if processed then cursor:hide() else hover(input) end
 		end
 	end)
 	UIS.InputEnded:Connect(function(input)
-		if input == active then active = nil previous = nil end
+		if input == active then
+			active = nil
+			previous = nil
+			if input.UserInputType == Enum.UserInputType.Touch then cursor:hide() end
+		end
 	end)
 	UIS.WindowFocusReleased:Connect(function() active = nil previous = nil end)
 	Net.get("Reward").OnClientEvent:Connect(function(money)
