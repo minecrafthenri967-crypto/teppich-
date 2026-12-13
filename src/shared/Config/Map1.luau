@@ -7,7 +7,7 @@ local map: Types.MapConfig = {
 	goal = 1_000_000,
 	startMoney = 0,
 	tools = {
-		{ id = "toothbrush", price = 0, brushRadius = 4, payout = 2, amount = 1 },
+		{ id = "toothbrush", price = 0, brushRadius = 3, payout = 2, amount = 1 },
 		{ id = "sponge", price = 60, brushRadius = 6, payout = 3, amount = 2 },
 		{ id = "premiumSponge", price = 400, brushRadius = 10, payout = 5, amount = 5 },
 		{ id = "brush", price = 3_000, brushRadius = 16, payout = 8, amount = 12 },
