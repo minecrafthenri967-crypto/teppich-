@@ -3,7 +3,7 @@
 return {
 	cleanThreshold = 0.9, -- carpet counts as clean at 90 % coverage
 	gridSize = 128, -- wipe grid cells per side
-	-- a hand swipe crosses the 128-cell grid in ~0.4 s -> toothbrush (radius 3) needs ~7.7 s at 90 %
+	-- a hand swipe crosses the 128-cell grid in ~0.4 s -> toothbrush (radius 4) needs ~5.8 s at 90 %
 	handCellsPerSecond = 320,
 	minWipeFactor = 0.5, -- CarpetDone faster than half the expected time is rejected
 	groupSpeed = { 1, 1.6, 2.1, 2.5 }, -- total speed for 1-4 players

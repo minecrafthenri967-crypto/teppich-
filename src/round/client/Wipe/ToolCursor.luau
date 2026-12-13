@@ -5,7 +5,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ToolCursor = {}
 
-local FOOTPRINT_WIDTH = 0.429 -- toothbrush tuft width in studs at model scale 1 (assets/blender/tools/REPORT.md)
+-- Toothbrush tuft length in studs at model scale 1 (assets/blender/tools/REPORT.md). Matching the
+-- cleaning circle to the head LENGTH (not width) keeps the brush small next to what it erases.
+local FOOTPRINT_LENGTH = 0.894
 local HANDLE_YAW = math.rad(115)
 
 function ToolCursor.new(carpet: BasePart, gridSize: number)
@@ -58,7 +60,7 @@ function ToolCursor.new(carpet: BasePart, gridSize: number)
 		ring.CFrame = CFrame.new(hit + up * 0.03) * CFrame.fromMatrix(Vector3.zero, up, carpet.CFrame.RightVector)
 		ring.Transparency = 0.55
 		if model then
-			model:ScaleTo(math.max(0.2, radius * 2 / FOOTPRINT_WIDTH))
+			model:ScaleTo(math.max(0.1, radius * 2 / FOOTPRINT_LENGTH))
 			if moving then wiggle += 0.9 end
 			local angle = math.sin(wiggle) * math.rad(8)
 			-- Model pivot = bristle tips, handle along -X: yaw 115° points the handle toward the player, slightly right.
