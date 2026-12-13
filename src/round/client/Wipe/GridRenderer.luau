@@ -1,4 +1,5 @@
 --!strict
+local Global = require(game.ReplicatedStorage.Shared.Config.Global)
 local GridRenderer = {}
 
 function GridRenderer.surface(carpet: BasePart)
@@ -25,7 +26,7 @@ local DIRT_PIXELS = Vector2.new(1024, 768)
 -- each tile disappears once half of the gameplay cells under it are clean.
 function GridRenderer.new(carpet: BasePart, size: number)
 	local gui, base = GridRenderer.surface(carpet)
-	local side = math.min(32, size)
+	local side = math.min(Global.fallbackTiles, size)
 	local per = size // side -- gameplay cells per tile edge
 	local hideAt = math.ceil(per * per / 2)
 	local tileRect = Vector2.new(DIRT_PIXELS.X / side, DIRT_PIXELS.Y / side)

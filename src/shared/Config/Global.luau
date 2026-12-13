@@ -10,4 +10,5 @@ return {
 	snapshotRate = 10, -- max State events per second
 	buyRateLimit = 10, -- buy events per second and player
 	debugForceGridFallback = false,
+	fallbackTiles = 64, -- dirt tiles per side when EditableImage is unavailable (64 -> 4096 tiles; 128 is too heavy for phones)
 }
