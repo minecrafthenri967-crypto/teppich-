@@ -119,6 +119,38 @@ onBuy("BuyHelper", 1, function(helperId)
 	return state:buyHelper(helperId)
 end)
 
+-- Wall shop: each Workspace.Hall.Shop.Items.<toolId|helperId> (attribute ItemType "tool"|"helper")
+-- gets a "Kaufen" ProximityPrompt on its PromptAnchor part. The engine enforces the distance.
+local Texts = require(ReplicatedStorage.Shared.Texts)
+local shop = Workspace:FindFirstChild("Hall") and Workspace.Hall:FindFirstChild("Shop")
+local shopItems = shop and shop:FindFirstChild("Items")
+if shopItems then
+	for _, item in shopItems:GetChildren() do
+		local kind = item:GetAttribute("ItemType")
+		local anchor = item:FindFirstChild("PromptAnchor")
+		if (kind == "tool" or kind == "helper") and anchor and anchor:IsA("BasePart") then
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.ActionText = Texts.button_buy
+			prompt.ObjectText = Texts[`{kind}_{item.Name}`] or item.Name
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = 9
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = anchor
+			prompt.Triggered:Connect(function(player)
+				if not buyLimiter:allow(player.UserId) then
+					return
+				end
+				local ok = if kind == "tool" then state:buyTool(item.Name) else state:buyHelper(item.Name)
+				if ok then
+					afterChange()
+				end
+			end)
+		end
+	end
+else
+	warn("Round: Workspace.Hall.Shop.Items missing, wall shop disabled")
+end
+
 local sinceBroadcast = math.huge
 RunService.Heartbeat:Connect(function(dt)
 	if state:tick(dt) then

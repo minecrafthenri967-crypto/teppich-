@@ -26,3 +26,8 @@ The game runs on this account. assets/blender/map1/asset_ids.md lists the old te
 | bucket | Model | 107939341244874 |
 | tree_outside | Model | 86846586464872 |
 | toothbrush | Model | 78965992520857 |
+| sponge | Model | 98837821163843 |
+| premium_sponge | Model | 92809021431576 |
+| scrub_brush | Model | 77351778880511 |
+| carpet_cleaner | Model | 137590540638248 |
+| pegboard | Model | 113039443786032 |

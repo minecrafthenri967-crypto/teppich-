@@ -60,7 +60,9 @@ function ToolCursor.new(carpet: BasePart, gridSize: number)
 		ring.CFrame = CFrame.new(hit + up * 0.03) * CFrame.fromMatrix(Vector3.zero, up, carpet.CFrame.RightVector)
 		ring.Transparency = 0.55
 		if model then
-			model:ScaleTo(math.max(0.1, radius * 2 / FOOTPRINT_LENGTH))
+			-- each tool model carries its contact length (studs at scale 1) as attribute FootprintLength
+			local footprint = model:GetAttribute("FootprintLength")
+			model:ScaleTo(math.max(0.1, radius * 2 / (if type(footprint) == "number" then footprint else FOOTPRINT_LENGTH)))
 			if moving then wiggle += 0.9 end
 			local angle = math.sin(wiggle) * math.rad(8)
 			-- Model pivot = bristle tips, handle along -X: yaw 115° points the handle toward the player, slightly right.
