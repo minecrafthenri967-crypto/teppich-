@@ -69,7 +69,7 @@ Frontend startet erst, wenn Task 2 (Schnittstelle) abgenommen ist. Tasks 3–5 u
   - `src/tests` → `ServerStorage.UnitTest` (`RunUnitTest` ModuleScript, `Cases` Folder)
 - Produces: Test-Befehl (in Play, `execute_luau` mit `datamodel_type="Server"`): `return require(game.ServerStorage.UnitTest.RunUnitTest)(filter, 5)`; Ergebnis in `get_console_output`, bestanden = `[SUMMARY] … 0 failed`.
 
-- [ ] **Step 1:** `git init` im Projektordner (eigenes Repo, nicht das des Benutzerordners). `.gitignore`: `*.rbxl*`, `*.lock`, `sourcemap.json`, `.vscode/`.
+- [ ] **Step 1:** Eigenes Repo im Projektordner (nicht das des Benutzerordners), verbunden mit `https://github.com/minecrafthenri967-crypto/teppich-` (hat schon einen Commit auf `main`: erst holen, dann darauf aufbauen). `.gitignore`: `*.rbxl*`, `*.lock`, `sourcemap.json`, `.vscode/`.
 - [ ] **Step 2:** `round.project.json` mit obigem Mapping, `$ignoreUnknownInstances: true` für Workspace und alle Services, damit Rojo die Halle im Place nie löscht.
 - [ ] **Step 3:** `RunUnitTest.luau` = Runner aus dem rbx-unit-test-Skill (unverändert). `Smoke_Test.luau`: ein Test `"runner works"` mit `expect.equal(1 + 1, 2)`.
 - [ ] **Step 4:** `rojo serve round.project.json` im Hintergrund, Rojo-Plugin in Studio verbinden (falls nicht installiert: `rojo plugin install`). Prüfen per `execute_luau`: `ReplicatedStorage.Shared`, `ServerStorage.UnitTest.RunUnitTest` existieren.
