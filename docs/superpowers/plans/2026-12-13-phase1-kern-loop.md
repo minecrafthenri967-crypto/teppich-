@@ -30,6 +30,8 @@
 - **Frontend – GPT-6.2 Astra, mittel (`delegate_task`, provider `codex`):** Tasks 6–9, 11.
 - **Feinschliff – GPT-6.1 Terra:** kleine visuelle Fixes, die bei Task 10 auffallen.
 
+**Referenzbilder:** Der Nutzer erstellt für jede visuelle GPT-Aufgabe Referenzbilder. Der Manager fragt vor Tasks 6–9 und 11 konkret danach (Task 6: Halle/Stationen/Haufen; Task 7: Teppich dreckig/sauber, Blitz-Effekt; Task 8: HUD, Shop-Fenster, Abschluss-Bildschirm; Task 9: Saugroboter, Haufen-Stufen) und gibt sie im Brief mit.
+
 Frontend startet erst, wenn Task 2 (Schnittstelle) abgenommen ist. Tasks 3–5 und 6 können parallel laufen.
 
 ## Global Constraints
