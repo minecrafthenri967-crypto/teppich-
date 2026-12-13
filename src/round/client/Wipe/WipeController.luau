@@ -56,7 +56,16 @@ function WipeController.start()
 		end
 	end)
 	local size = Global.gridSize
-	local renderer = (not Global.debugForceGridFallback and MaskRenderer.new(carpet, size)) or GridRenderer.new(carpet, size)
+	local renderer: any = (not Global.debugForceGridFallback and MaskRenderer.new(carpet, size)) or GridRenderer.new(carpet, size)
+	-- A failing EditableImage call (memory, security) must not break the wipe loop: fall back to the grid for good.
+	local function render(method: string, arg: any?)
+		local ok, err = pcall(renderer[method], renderer, arg)
+		if not ok then
+			warn("[Wipe] renderer failed, switching to grid fallback:", err)
+			pcall(renderer.destroy, renderer)
+			renderer = GridRenderer.new(carpet, size)
+		end
+	end
 	local grid = WipeGrid.new(size)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -65,6 +74,7 @@ function WipeController.start()
 	local previous: Vector2? = nil
 	local started = os.clock()
 	local awaitingReward = false
+	local awaitingSince = 0
 	local done = Net.get("CarpetDone")
 
 	local function sample(input: InputObject)
@@ -79,7 +89,7 @@ function WipeController.start()
 		-- A Top SurfaceGui runs right toward -Z and down toward +X.
 		local uv = Vector2.new(0.5 - pos.Z / carpet.Size.Z, 0.5 + pos.X / carpet.Size.X)
 		local from = previous or uv
-		renderer:apply(grid:paintStroke(from.X, from.Y, uv.X, uv.Y, state.brushRadius))
+		render("apply", grid:paintStroke(from.X, from.Y, uv.X, uv.Y, state.brushRadius))
 		previous = uv
 	end
 	UIS.InputBegan:Connect(function(input, processed)
@@ -120,10 +130,15 @@ function WipeController.start()
 	end)
 	RunService.Heartbeat:Connect(function()
 		local state = snapshot
+		-- The server sends no Reward when it rejects a carpet; don't wait for it forever.
+		if awaitingReward and os.clock() - awaitingSince > 3 then
+			awaitingReward = false
+			started = awaitingSince
+		end
 		if not state or state.finished or awaitingReward or grid:coverage() < Global.cleanThreshold
 			or os.clock() - started < state.minWipeSeconds then return end
 		awaitingReward = true
-		renderer:apply(grid:clearAll())
+		awaitingSince = os.clock()
 		done:FireServer()
 		local roll = Instance.new("Part")
 		roll.Shape = Enum.PartType.Cylinder
@@ -144,7 +159,7 @@ function WipeController.start()
 		Debris:AddItem(roll, 0.55)
 		previous = nil
 		grid:reset()
-		renderer:resetDirty()
+		render("resetDirty")
 	end)
 end
 

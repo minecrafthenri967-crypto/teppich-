@@ -125,7 +125,8 @@ RunService.Heartbeat:Connect(function(dt)
 		afterChange()
 	end
 	sinceBroadcast += dt
-	if dirty and sinceBroadcast >= 1 / Global.snapshotRate then
+	-- Keepalive every 2 s: a client whose LocalScript connected after its join snapshot still gets state.
+	if (dirty and sinceBroadcast >= 1 / Global.snapshotRate) or sinceBroadcast >= 2 then
 		dirty = false
 		sinceBroadcast = 0
 		stateEvent:FireAllClients(state:snapshot())
