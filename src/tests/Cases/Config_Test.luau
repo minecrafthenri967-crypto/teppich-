@@ -44,9 +44,16 @@ return function(t: any)
 				t.expect.truthy(def.basePrice > 0)
 				t.expect.truthy(def.growth > 1)
 				t.expect.truthy(def.maxLevel >= 1)
+				t.expect.truthy(def.step > 0)
 			end
 		end
 		t.expect.equal(count, 6)
+	end)
+
+	t.test("every helper price grows with each purchase", function()
+		for _, helper in Map1.helpers do
+			t.expect.truthy(helper.priceGrowth > 1)
+		end
 	end)
 
 	t.test("groupSpeed has 4 entries starting at 1", function()
