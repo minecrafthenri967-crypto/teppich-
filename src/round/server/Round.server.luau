@@ -151,6 +151,17 @@ else
 	warn("Round: Workspace.Hall.Shop.Items missing, wall shop disabled")
 end
 
+-- shortcut: test code "Test" = +1000 money, Studio only; replace with a real code system before release.
+Net.get("RedeemCode").OnServerEvent:Connect(function(player, code)
+	if not RunService:IsStudio() or typeof(code) ~= "string" or not buyLimiter:allow(player.UserId) then
+		return
+	end
+	if string.lower(code) == "test" and not state:isFinished() then
+		state.money += 1000
+		afterChange()
+	end
+end)
+
 local sinceBroadcast = math.huge
 RunService.Heartbeat:Connect(function(dt)
 	if state:tick(dt) then

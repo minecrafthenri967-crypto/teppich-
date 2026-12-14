@@ -48,6 +48,35 @@ local function start()
 	local shop = ShopPanel.new(root)
 	upgrades.Activated:Connect(shop.toggle)
 
+	-- shortcut: Studio-only test code box (code "Test" gives 1000 coins); replace with real codes later.
+	if game:GetService("RunService"):IsStudio() then
+		local codeButton = Style.button(root, "Code", UDim2.new(1,-12,0.44,70), offset(110,44), 22)
+		codeButton.AnchorPoint = Vector2.new(1,0)
+		local codeWindow, codeClose = Style.window(root, UDim2.fromScale(0.5,0.5), offset(320,190))
+		codeWindow.AnchorPoint = Vector2.new(0.5,0.5)
+		codeWindow.Visible = false
+		codeWindow.ZIndex = 6
+		local input = Instance.new("TextBox")
+		input.Position = offset(24,36)
+		input.Size = UDim2.new(1,-90,0,50)
+		input.BackgroundColor3 = Color3.new(1,1,1)
+		input.Font = Enum.Font.FredokaOne
+		input.TextScaled = true
+		input.PlaceholderText = "Code"
+		input.Text = ""
+		input.ClearTextOnFocus = false
+		input.Parent = codeWindow
+		local redeem = Style.button(codeWindow, "Einlösen", UDim2.new(0.5,-80,1,-70), offset(160,50), 24)
+		local remote = Net.get("RedeemCode")
+		redeem.Activated:Connect(function()
+			remote:FireServer(input.Text)
+			input.Text = ""
+			codeWindow.Visible = false
+		end)
+		codeClose.Activated:Connect(function() codeWindow.Visible = false end)
+		codeButton.Activated:Connect(function() codeWindow.Visible = not codeWindow.Visible end)
+	end
+
 	local function layout()
 		local width = root.AbsoluteSize.X
 		local top = math.max(6, 5 - root.AbsolutePosition.Y)

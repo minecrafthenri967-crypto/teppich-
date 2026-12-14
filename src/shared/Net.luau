@@ -6,7 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = {}
 
-Net.names = { "CarpetDone", "BuyTool", "BuyUpgrade", "BuyHelper", "State", "Reward", "RunFinished" }
+Net.names = { "CarpetDone", "BuyTool", "BuyUpgrade", "BuyHelper", "State", "Reward", "RunFinished", "RedeemCode" }
 
 -- Server only: creates the Remotes folder and its events (idempotent).
 function Net.create(): ()
