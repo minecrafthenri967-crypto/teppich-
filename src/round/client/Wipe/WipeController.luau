@@ -39,8 +39,8 @@ function WipeController.start()
 	local size = Global.gridSize
 	local renderer: any = (not Global.debugForceGridFallback and MaskRenderer.new(carpet, size)) or GridRenderer.new(carpet, size)
 	-- A failing EditableImage call (memory, security) must not break the wipe loop: fall back to the grid for good.
-	local function render(method: string, arg: any?)
-		local ok, err = pcall(renderer[method], renderer, arg)
+	local function render(method: string, ...: any)
+		local ok, err = pcall(renderer[method], renderer, ...)
 		if not ok then
 			warn("[Wipe] renderer failed, switching to grid fallback:", err)
 			pcall(renderer.destroy, renderer)
@@ -214,7 +214,7 @@ function WipeController.start()
 	-- Fun-test "beat": every tap is a carpet-beater hit that knocks a big round patch clean.
 	local function beatHit(hit: RaycastResult)
 		local uv = uvOf(hit)
-		render("apply", grid:paintStroke(uv.X, uv.Y, uv.X, uv.Y, Global.beatRadius))
+		render("apply", grid:paintStroke(uv.X, uv.Y, uv.X, uv.Y, Global.beatRadius), "clean")
 		Sfx.play("beatWhump", 1)
 		Sfx.play("beatThump", 0.7)
 		shake = 0.35
@@ -258,7 +258,7 @@ function WipeController.start()
 		if mode == "spray" then sprayAt(hit.Position) end
 		local uv = uvOf(hit)
 		local from = previous or uv
-		render("apply", grid:paintStroke(from.X, from.Y, uv.X, uv.Y, radius))
+		render("apply", grid:paintStroke(from.X, from.Y, uv.X, uv.Y, radius), "clean")
 		previous = uv
 	end
 	local function foam(at: Vector2)
@@ -280,7 +280,7 @@ function WipeController.start()
 			Debris:AddItem(puff, 0.7)
 		end
 		task.delay(0.35, function()
-			render("foam")
+			render("fill", "foam")
 			foaming = false
 			foamed = true
 		end)
@@ -386,7 +386,7 @@ function WipeController.start()
 		Debris:AddItem(roll, 0.55)
 		previous = nil
 		grid:reset()
-		render("resetDirty")
+		render("reset")
 		foamed = false
 	end)
 end
