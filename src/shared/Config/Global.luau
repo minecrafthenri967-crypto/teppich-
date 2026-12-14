@@ -29,6 +29,8 @@ return {
 		rugClean = "rbxassetid://108209396474374",
 		rugDirt = "rbxassetid://91110559599580", -- shaggy dirt (assets/ui/effects/dirt_shaggy.png)
 		foam = "rbxassetid://97178615853382", -- foam layer (assets/ui/effects/foam.png)
+		carpetClean = "rbxassetid://132423120594220", -- physics prototype rug (assets/carpet/carpet_clean.png)
+		dirtCrust = "rbxassetid://99560252233915", -- mud crust with raised lumps (assets/carpet/dirt_crust.png)
 	},
 	-- the user's UI kit (assets/ui/kit, docs/references/ui/ui_kit.jpg), uploaded to the live account
 	uiImages = {
@@ -47,6 +49,7 @@ return {
 		stepSpray = "rbxassetid://125093601718860",
 		stepScrub = "rbxassetid://132146635592747",
 		stepSqueegee = "rbxassetid://80149655211542",
+		stepShampoo = "rbxassetid://135929894727816",
 		starFull = "rbxassetid://127096700896302",
 		starEmpty = "rbxassetid://97570025161826",
 		missRing = "rbxassetid://130736999532938",
@@ -65,7 +68,8 @@ return {
 	fallbackTiles = 64, -- dirt tiles per side when EditableImage is unavailable (64 -> 4096 tiles; 128 is too heavy for phones)
 
 	-- physics prototype (spec 10f). Radii and widths count in sim cells (simW per carpet width).
-	carpet = { width = 12, depth = 9, thickness = 0.12, simW = 128, simH = 96, imageW = 512, imageH = 384, meshCols = 49, meshRows = 37 },
+	carpet = { width = 12, depth = 9, thickness = 0.12, simW = 128, simH = 96, imageW = 512, imageH = 384, meshCols = 97, meshRows = 73, crustMax = 0.1,
+		paintBudget = 12000 }, -- crustMax: studs the thickest dirt crust stands up; paintBudget: pixels CarpetPaint redraws per frame at most (~3 ms measured in Studio)
 	work = { reach = 9, equipDistance = 6 },
 	hose = { radius = 6, wetRate = 2.5, rinse = 0.15, spread = 0.25 },
 	shampoo = { radius = 5, foamRate = 3 },
