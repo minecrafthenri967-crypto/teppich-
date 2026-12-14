@@ -165,24 +165,48 @@ function WipeController.start()
 		if state and hit then cursor:show(hit.Position, state.brushRadius, state.toolId, false) else cursor:hide() end
 	end
 
+	-- Step 1 of 2 (spec 10d): one tap on the carpet foams it; only a foamed carpet can be wiped.
+	local foamed = false
+	local foaming = false
+	-- A Top SurfaceGui runs right toward -Z and down toward +X.
+	local function uvOf(hit: RaycastResult): Vector2
+		local pos = carpet.CFrame:PointToObjectSpace(hit.Position)
+		return Vector2.new(0.5 - pos.Z / carpet.Size.Z, 0.5 + pos.X / carpet.Size.X)
+	end
 	local function sample(input: InputObject)
 		local state = snapshot
 		if not inWipe or not foamed or not state or state.finished then return end
 		local hit = cast(input)
 		if not hit then previous = nil cursor:hide() return end
 		cursor:show(hit.Position, state.brushRadius, state.toolId, previous ~= nil)
-		local pos = carpet.CFrame:PointToObjectSpace(hit.Position)
-		-- A Top SurfaceGui runs right toward -Z and down toward +X.
-		local uv = Vector2.new(0.5 - pos.Z / carpet.Size.Z, 0.5 + pos.X / carpet.Size.X)
+		local uv = uvOf(hit)
 		local from = previous or uv
 		render("apply", grid:paintStroke(from.X, from.Y, uv.X, uv.Y, state.brushRadius))
 		previous = uv
 	end
-	-- Step 1 of 2 (spec 10d): one tap on the carpet foams it; only a foamed carpet can be wiped.
-	local foamed = false
-	local function foam()
-		foamed = true
-		render("foam")
+	local function foam(at: Vector2)
+		foaming = true
+		-- the foam visibly spreads from the tap point, then the baked foam layer takes over
+		local surface = carpet:FindFirstChild("WipeSurface")
+		local base = surface and surface:FindFirstChildWhichIsA("ImageLabel")
+		if base then
+			local puff = Instance.new("ImageLabel")
+			puff.BackgroundTransparency = 1
+			puff.Image = Global.images.foam
+			puff.AnchorPoint = Vector2.new(0.5, 0.5)
+			puff.Position = UDim2.fromScale(at.X, at.Y)
+			puff.Size = UDim2.fromScale(0.05, 0.05)
+			puff.ZIndex = 5
+			puff.Parent = base
+			Tweens:Create(puff, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.fromScale(2.4, 2.4)}):Play()
+			Tweens:Create(puff, TweenInfo.new(0.2, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, 0, false, 0.4), {ImageTransparency = 1}):Play()
+			Debris:AddItem(puff, 0.7)
+		end
+		task.delay(0.35, function()
+			render("foam")
+			foaming = false
+			foamed = true
+		end)
 		local splash = Instance.new("ParticleEmitter")
 		splash.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		splash.Color = ColorSequence.new(Color3.new(1, 1, 1))
@@ -199,7 +223,8 @@ function WipeController.start()
 		if active or processed or not inWipe then return end
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
 			if not foamed then
-				if cast(input) then foam() end
+				local hit = not foaming and cast(input)
+				if hit then foam(uvOf(hit)) end
 				return
 			end
 			active = input

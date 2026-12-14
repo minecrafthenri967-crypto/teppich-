@@ -4,31 +4,39 @@ local Global = require(game.ReplicatedStorage.Shared.Config.Global)
 local GridRenderer = require(script.Parent.GridRenderer)
 local MaskRenderer = {}
 
-function MaskRenderer.new(carpet: BasePart, size: number)
+local function load(id: string): (EditableImage?, buffer?)
 	local ok, image = pcall(function()
-		return AssetService:CreateEditableImageAsync(Content.fromUri(Global.images.rugDirt))
+		return AssetService:CreateEditableImageAsync(Content.fromUri(id))
 	end)
-	if not ok or not image then return nil end
-	local pixels = image.Size
-	local readable, original = pcall(function() return image:ReadPixelsBuffer(Vector2.zero, pixels) end)
+	if not ok or not image then return nil, nil end
+	local readable, pixels = pcall(function() return image:ReadPixelsBuffer(Vector2.zero, image.Size) end)
 	if not readable then
 		image:Destroy()
-		return nil
+		return nil, nil
 	end
-	-- Foamed variant of the dirt layer, built once: dirt blended toward white with a bubbly pattern.
+	return image, pixels
+end
+
+function MaskRenderer.new(carpet: BasePart, size: number)
+	local image, original = load(Global.images.rugDirt)
+	if not image or not original then return nil end
+	local pixels = image.Size
+	-- Foamed layer = the user's foam texture alpha-blended over the dirt, built once.
 	local foamed = buffer.create(buffer.len(original))
-	local w = pixels.X
-	for i = 0, buffer.len(original) - 4, 4 do
-		local p = i // 4
-		local x, y = p % w, p // w
-		local bubbles = (math.sin(x * 0.11) + math.sin(y * 0.13) + math.sin((x + y) * 0.07)) / 3
-		local k = 0.72 + 0.22 * bubbles
-		for c = 0, 2 do
-			local v = buffer.readu8(original, i + c)
-			buffer.writeu8(foamed, i + c, math.floor(v + (248 - v) * k))
+	buffer.copy(foamed, 0, original)
+	local foamImage, foamPixels = load(Global.images.foam)
+	if foamImage and foamPixels and foamImage.Size == pixels then
+		for i = 0, buffer.len(original) - 4, 4 do
+			-- 0.85: the dark dirt stays faintly visible through the foam so it still reads as "dirty"
+			local a = buffer.readu8(foamPixels, i + 3) / 255 * 0.85
+			for c = 0, 2 do
+				local d = buffer.readu8(original, i + c)
+				buffer.writeu8(foamed, i + c, math.floor(d + (buffer.readu8(foamPixels, i + c) - d) * a))
+			end
 		end
-		buffer.writeu8(foamed, i + 3, 255)
 	end
+	if foamImage then foamImage:Destroy() end
+
 	local gui, base = GridRenderer.surface(carpet)
 	local dirt = Instance.new("ImageLabel")
 	dirt.BackgroundTransparency = 1

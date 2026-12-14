@@ -31,3 +31,5 @@ The game runs on this account. assets/blender/map1/asset_ids.md lists the old te
 | scrub_brush | Model | 77351778880511 |
 | carpet_cleaner | Model | 137590540638248 |
 | pegboard | Model | 113039443786032 |
+| dirt_shaggy.png | Image | 91110559599580 |
+| foam.png | Image | 97178615853382 |

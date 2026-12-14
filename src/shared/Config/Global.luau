@@ -13,7 +13,8 @@ return {
 	-- image assets owned by the experience owner (EditableImage only loads owner-owned images)
 	images = {
 		rugClean = "rbxassetid://108209396474374",
-		rugDirt = "rbxassetid://111539409929047",
+		rugDirt = "rbxassetid://91110559599580", -- shaggy dirt (assets/ui/effects/dirt_shaggy.png)
+		foam = "rbxassetid://97178615853382", -- foam layer (assets/ui/effects/foam.png)
 	},
 	-- the user's UI kit (assets/ui/kit, docs/references/ui/ui_kit.jpg), uploaded to the live account
 	uiImages = {
