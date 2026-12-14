@@ -209,6 +209,22 @@ Ersetzt die Schritt-Regel der Wohnung aus §10d und die Fun-Test-Modi (Klopfen/S
 - **Verpasste Stellen:** In Schritt 3 erscheinen ab 85 % nach kurzer Pause orange Ringe auf den schmutzigsten Stellen.
 - **Später (nicht in diesem Bau-Block):** eigene Upgrade-Äste pro Schritt im Upgrade-Baum, Maschinen übernehmen einzelne Schritte, Events (Goldene Stunde, Schaum-Sturm), Form-Teppiche, Hotel-Neuheit (z. B. Extraktor).
 
+## 10f. Echtes Putzen statt Ausmalen (Nutzer, 2026-12-14, ersetzt Kamera/Cursor/Schritte aus §10c und §10e)
+
+Nach dem ersten Spieltest von §10e: „immer noch einfach nur Ausmalen“. Vorbild ist das Gameplay-Video des Nutzers (Bilder: `docs/references/gameplay/`). Am wichtigsten: **Teppich-Physik und Putzen, bei dem sich Material verhält** – nicht eine Fläche einfärben.
+
+- **Steuerung:** Kein Wisch-Modus mehr von oben. Der Spieler läuft frei in seiner normalen Kamera um den eigenen Teppich. Am Teppich hat er automatisch das Werkzeug des aktuellen Schritts in der Hand; der **Werkzeugkopf liegt dort, wo Maus/Finger auf den Teppich zeigt** (Reichweite begrenzt), Schlauch bzw. Stiel gehen sichtbar von der Hand zum Kopf, die Figur dreht sich zum Kopf. Gedrückt halten = arbeiten.
+- **Teppich ist ein Objekt:** groß (12 × 9 Studs), unregelmäßige Form, Dicke mit Florkante, als verformbares 3D-Netz. Er **rollt sich wirklich aus und auf** (das Netz biegt sich um die Rolle), gibt unter der Maschine leicht nach und zittert, wenn der Wasserstrahl trifft.
+- **Dreck hat Menge statt Ein/Aus:** jede Stelle hat Dreckmenge, Härte (verkrustete Flecken) und Nässe. Ein Durchgang nimmt nur einen Teil weg, die Stelle wird allmählich heller. Trockener Dreck lässt sich kaum schrubben; Wasser läuft etwas in die Nachbarschaft.
+- **Vier Schritte wie im Vorbild:**
+  1. **Schlauch:** echter Wasserstrahl, macht nass (dunkel, glänzend), spült losen Dreck an.
+  2. **Shampoo:** Schaumkanone legt **3D-Schaumbatzen** ab.
+  3. **Bürste (Bodenmaschine):** löst Dreck nur dort, wo nass + Schaum ist, schlägt den Schaum auf (Batzen wachsen, werden dreckig-grau) und zieht **Kreis-Muster**. Meist braucht es zwei Durchgänge.
+  4. **Abzieher:** Gerade Lippe am langen Stiel. Was sie überfährt, sammelt sich als **wachsende Schaumwelle** vor der Lippe; die Welle muss **über den Rand** geschoben werden (fällt runter, läuft in den Bodenabfluss). Loslassen mitten auf dem Teppich lässt einen Schaumhaufen liegen. Darunter kommt der **knallbunte** saubere Teppich raus – nur wo genug geschrubbt wurde, sonst bleibt Restdreck sichtbar.
+- **Sauber-%, Sterne, Aufrollen, verpasste Stellen** bleiben wie §10e (Sterne aus dem End-Sauber-%).
+- **Shop-Werkzeuge werden Schrubb-Maschinen:** Schrubber am Stiel → kleine Bodenmaschine → große Rotationsmaschine → Doppelscheibe → Industrie-Maschine (größer, mehr Dreck pro Durchgang). Später: bessere Schläuche, breitere Abzieher.
+- **Vorgehen:** erst ein **spielbarer Prototyp mit einem Teppich**, den der Nutzer anspielt; erst danach Wirtschaft, Maschinen-Modelle und Feinschliff.
+
 ## 11. Bewusst dem Bauenden überlassen
 - Genaue Preise, Kurven und der konkrete Zeitplan pro Map (Leitplanken: erstes Upgrade < 30 s, alle 3–5 Min etwas Neues, Map-Dauern aus Abschnitt 6).
 - Robux-Preise (Orientierung an der Gattung: 29–699).
