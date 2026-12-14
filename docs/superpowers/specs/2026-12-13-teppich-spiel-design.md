@@ -194,6 +194,9 @@ Prinzip: **„Für immer, bei jedem Lauf“**, weil man Maps neu startet, damit 
 - **Reihenfolge:** zuerst das Wischen „saftig“ machen (Flecken zum Wegplatzen, Sound, Schaum/Dreck-Effekte, starker Fertig-Moment, goldener Teppich) – das Wischen ist die Kernhandlung der ganzen Stunde und fühlt sich bisher schwächer an als das Hämmern im Vorbild.
 - **Inhalt wie das Vorbild aufgebaut:** **4 Werkzeuge + 5 Maschinen/Helfer** (Team-Helfer), getragen von einem **Upgrade-Baum**: ein Zentrum „Verbesserungen“, je Werkzeug/Maschine/Spieler ein Knoten, der einen eigenen Ast mit vielen kleinen Stufen öffnet (z. B. Breite 1–4, Tempo 1–3, Wert 1–4, Glück, Kombination, Laufgeschwindigkeit). Gesperrte Knoten erscheinen als „?“ und werden nacheinander sichtbar – so entsteht alle 1–2 Minuten etwas Neues. Eigener Look, keine Kopie der Vorbild-Grafik.
 
+- **Putzen in Schritten (ersetzt die Map-2-Zeile in §6):** Wohnung = **2 Schritte**: (1) Schaum per Klick auf den Eimer – der Teppich wird auf einmal eingeschäumt, (2) Schaum + Dreck wegwischen (wie bisher, Werkzeug in der Hand). Ohne Schaum kein Wischen. Hotel = **3 Schritte**: Schaum, wegwischen, dann mit dem **Hochdruckreiniger** absprühen, bis er glänzt (neue Mechanik von Map 2). Der Schaum-Schritt bekommt eigene Upgrades im Baum (z. B. schnellerer Eimer, später Auto-Schaum).
+- **Saftiges Wischen (nächster Bau-Block):** Flecken in der Dreck-Schicht, die beim vollständigen Wegwischen mit Glitzer + „Pling“ ploppen; Schaum- und Dreckpartikel an der Bürste; starker Fertig-Moment (Münz-Explosion, kurzes Kamerawackeln, Einroll-Animation). Sounds: einfache aus dem Roblox Creator Store, alles was dort nicht gut ist und alle besonderen Sounds über ElevenLabs.
+
 ## 11. Bewusst dem Bauenden überlassen
 - Genaue Preise, Kurven und der konkrete Zeitplan pro Map (Leitplanken: erstes Upgrade < 30 s, alle 3–5 Min etwas Neues, Map-Dauern aus Abschnitt 6).
 - Robux-Preise (Orientierung an der Gattung: 29–699).
