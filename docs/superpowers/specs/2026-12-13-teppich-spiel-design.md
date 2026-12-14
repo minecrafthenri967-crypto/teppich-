@@ -14,7 +14,7 @@ Ein Roblox-Incremental-Spiel rund um das befriedigende Gefühl aus Teppich-Reini
 
 ## 2. Zielgruppe, Sprache, Plattform
 
-- **Alter:** Gebaut für 8–14 Jahre (knallige Farben, große Buttons, wenig Text, viele Zahlen und Effekte). Tief genug, dass Ältere dranbleiben.
+- **Alter (korrigiert vom Nutzer, 2026-12-14):** Zielgruppe sind **Jugendliche** – die Gruppe, die am meisten Robux ausgibt. Kein Kleinkinder-Look und keine Kinder-Gags (keine Kaugummis, Glupschaugen o. ä.): Stil eher „satisfying“ und cool wie die Putz-Videos, kräftige Farben und starke Effekte, aber erwachsener Humor. Große Buttons und wenig Text bleiben (Handy).
 - **Sprache:** Alle Texte auf **Deutsch**. Roblox übersetzt automatisch. Alle Texte liegen in **einem** Modul (`Texts`), damit ein späterer Wechsel auf eine englische Basis leicht ist.
 - **Plattform:** **Handy zuerst**, PC läuft mit und wird angepasst. Alles per Touch bedienbar.
 
