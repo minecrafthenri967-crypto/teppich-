@@ -63,4 +63,22 @@ return {
 		rollUp = "rbxassetid://103114768702334", -- roll-up + coins
 	},
 	fallbackTiles = 64, -- dirt tiles per side when EditableImage is unavailable (64 -> 4096 tiles; 128 is too heavy for phones)
+
+	-- physics prototype (spec 10f). Radii and widths count in sim cells (simW per carpet width).
+	carpet = { width = 12, depth = 9, thickness = 0.12, simW = 128, simH = 96, imageW = 512, imageH = 384, meshCols = 49, meshRows = 37 },
+	work = { reach = 9, equipDistance = 6 },
+	hose = { radius = 6, wetRate = 2.5, rinse = 0.15, spread = 0.25 },
+	shampoo = { radius = 5, foamRate = 3 },
+	brush = { power = 1.6, whip = 0.8, hardSlow = 0.8 }, -- radius = bought machine; hardSlow: a 0.9 crust loosens (1 - 0.8 * 0.9) = 0.28x (plan said 0.7, which cannot reach its own "3x slower" test)
+	squeegee = { halfWidth = 10, strip = 0.35 },
+	levels = { scrubbed = 0.25, clean = 0.12 }, -- dirt at or below: scrubbed / clean
+	-- shortcut: named cleanSteps while the old `steps` (spec 10e) is still read by WipeController/Economy; Task 3 renames it to `steps`
+	cleanSteps = {
+		{ id = "hose", metric = "wet", doneAt = 0.85 },
+		{ id = "shampoo", metric = "foam", doneAt = 0.85 },
+		{ id = "brush", metric = "scrubbed", doneAt = 0.8 },
+		{ id = "squeegee", metric = "clean" }, -- final: stars/roll-up from rollUpAt/autoRollAt/starThresholds
+	},
+	debugForceFlatCarpet = false, -- forces the flat-part + tile fallback of CarpetMesh/CarpetPaint
+	prototypeCarpetSeconds = 20, -- shortcut: prototype, retune with the economy after the play-test
 }
