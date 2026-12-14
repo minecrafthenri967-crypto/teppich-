@@ -103,11 +103,12 @@ local function ownsStation(player: Player): boolean
 	return false
 end
 
-Net.get("CarpetDone").OnServerEvent:Connect(function(player)
+-- stars are validated by RunState.completeCarpet (tested there)
+Net.get("CarpetDone").OnServerEvent:Connect(function(player, stars)
 	if not ownsStation(player) then
 		return
 	end
-	local ok, money, carpets = state:completeCarpet(player.UserId)
+	local ok, money, carpets = state:completeCarpet(player.UserId, stars)
 	if ok then
 		rewardEvent:FireClient(player, money, carpets)
 		afterChange()

@@ -1,6 +1,6 @@
 --!strict
 -- Net: one RemoteEvent per name under ReplicatedStorage.Remotes.
--- Client -> Server: CarpetDone(), BuyTool(toolId), BuyUpgrade(target, stat), BuyHelper(helperId)
+-- Client -> Server: CarpetDone(stars: 1..3), BuyTool(toolId), BuyUpgrade(target, stat), BuyHelper(helperId)
 -- Server -> Client: State(snapshot), Reward(money, carpets), RunFinished(elapsed)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

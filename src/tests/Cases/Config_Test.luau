@@ -56,6 +56,15 @@ return function(t: any)
 		end
 	end)
 
+	t.test("carpet steps, stars and money multipliers are consistent", function()
+		t.expect.equal(#Global.steps, 3)
+		t.expect.equal(Global.steps[#Global.steps].layer, "clean")
+		for i = 2, #Global.starThresholds do
+			t.expect.truthy(Global.starThresholds[i] > Global.starThresholds[i - 1])
+		end
+		t.expect.equal(#Global.starMoneyMult, 3)
+	end)
+
 	t.test("groupSpeed has 4 entries starting at 1", function()
 		t.expect.equal(#Global.groupSpeed, 4)
 		t.expect.equal(Global.groupSpeed[1], 1)

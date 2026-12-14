@@ -17,13 +17,33 @@ function Economy.brushRadius(tool: Types.ToolDef, widthLevel: number, def: Types
 	return tool.brushRadius * (1 + def.step * widthLevel)
 end
 
--- a swipe of width 2*radius covers 2*radius*handCellsPerSecond cells per second
-function Economy.expectedWipeSeconds(radius: number): number
-	return Global.cleanThreshold * Global.gridSize ^ 2 / (2 * radius * Global.handCellsPerSecond)
+-- one carpet by hand: each step covers doneAt of the grid with a swipe of width 2*r
+-- (2*r*handCellsPerSecond cells per second), plus the unroll/roll-up rituals
+function Economy.expectedCarpetSeconds(scrubRadius: number): number
+	local seconds = Global.ritualSeconds
+	for _, step in Global.steps do
+		seconds += step.doneAt * Global.gridSize ^ 2 / (2 * (step.radius or scrubRadius) * Global.handCellsPerSecond)
+	end
+	return seconds
 end
 
-function Economy.minWipeSeconds(radius: number): number
-	return Economy.expectedWipeSeconds(radius) * Global.minWipeFactor
+function Economy.minWipeSeconds(scrubRadius: number): number
+	return Economy.expectedCarpetSeconds(scrubRadius) * Global.minWipeFactor
+end
+
+-- stars (0..3) for the final step's coverage
+function Economy.starsFor(coverage: number): number
+	local stars = 0
+	for i, threshold in Global.starThresholds do
+		if coverage >= threshold then
+			stars = i
+		end
+	end
+	return stars
+end
+
+function Economy.starMultiplier(stars: number): number
+	return Global.starMoneyMult[stars]
 end
 
 -- returns (money, carpets) for one finished carpet wipe

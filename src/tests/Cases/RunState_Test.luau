@@ -42,7 +42,7 @@ return function(t: any)
 	t.test("completeCarpet before minWipeSeconds is rejected and pays nothing", function()
 		local state, clock = newRun()
 		clock.time = minWipe * 0.9
-		local ok, money, carpets = state:completeCarpet(1)
+		local ok, money, carpets = state:completeCarpet(1, 1)
 		t.expect.falsy(ok)
 		t.expect.equal(money, 0)
 		t.expect.equal(carpets, 0)
@@ -55,7 +55,7 @@ return function(t: any)
 		local accepted = 0
 		for i = 1, 100 do
 			clock.time = minWipe + (i - 1) * minWipe / 100 * 0.99
-			if state:completeCarpet(1) then
+			if state:completeCarpet(1, 1) then
 				accepted += 1
 			end
 		end
@@ -67,7 +67,7 @@ return function(t: any)
 	t.test("completeCarpet after minWipeSeconds pays Economy.carpetReward", function()
 		local state, clock = newRun()
 		clock.time = minWipe
-		local ok, money, carpets = state:completeCarpet(1)
+		local ok, money, carpets = state:completeCarpet(1, 1)
 		local expMoney, expCarpets = Economy.carpetReward(toothbrush, { payout = 0, amount = 0 }, Map1, 1)
 		t.expect.truthy(ok)
 		t.expect.near(money, expMoney)
@@ -76,17 +76,49 @@ return function(t: any)
 		t.expect.near(state:snapshot().carpets, expCarpets)
 		-- the next carpet needs another full minWipeSeconds
 		clock.time = minWipe * 1.5
-		t.expect.falsy((state:completeCarpet(1)))
+		t.expect.falsy((state:completeCarpet(1, 1)))
 		clock.time = minWipe * 2
-		t.expect.truthy((state:completeCarpet(1)))
+		t.expect.truthy((state:completeCarpet(1, 1)))
+	end)
+
+	t.test("3 stars pay exactly twice 1 star", function()
+		local one, clockA = newRun()
+		local three, clockB = newRun()
+		clockA.time = minWipe
+		clockB.time = minWipe
+		local _, oneMoney, oneCarpets = one:completeCarpet(1, 1)
+		local _, threeMoney, threeCarpets = three:completeCarpet(1, 3)
+		t.expect.near(threeMoney, oneMoney * 2)
+		t.expect.near(threeCarpets, oneCarpets)
+	end)
+
+	t.test("invalid stars are rejected and pay nothing", function()
+		local cases = table.pack(0, 4, 2.5, 0 / 0, "3", nil, math.huge, -1) -- pack keeps the nil
+		for i = 1, cases.n do
+			local stars: any = cases[i]
+			local state, clock = newRun()
+			clock.time = minWipe * 10
+			local ok, money, carpets = state:completeCarpet(1, stars)
+			t.expect.falsy(ok)
+			t.expect.equal(money, 0)
+			t.expect.equal(carpets, 0)
+			t.expect.equal(state:snapshot().money, 0)
+		end
+	end)
+
+	t.test("stars do not bypass minWipeSeconds", function()
+		local state, clock = newRun()
+		clock.time = minWipe * 0.9
+		t.expect.falsy((state:completeCarpet(1, 3)))
+		t.expect.equal(state:snapshot().money, 0)
 	end)
 
 	t.test("completeCarpet for unknown or removed key is rejected", function()
 		local state, clock = newRun()
 		clock.time = minWipe * 10
-		t.expect.falsy((state:completeCarpet(2)))
+		t.expect.falsy((state:completeCarpet(2, 1)))
 		state:removePlayer(1)
-		t.expect.falsy((state:completeCarpet(1)))
+		t.expect.falsy((state:completeCarpet(1, 1)))
 		t.expect.equal(state:snapshot().money, 0)
 	end)
 
@@ -206,7 +238,7 @@ return function(t: any)
 		t.expect.truthy(snap.finished)
 		clock.time = 1000
 		state:tick(100)
-		t.expect.falsy((state:completeCarpet(1)))
+		t.expect.falsy((state:completeCarpet(1, 1)))
 		t.expect.falsy(state:buyHelper("vacuumRobot"))
 		local after = state:snapshot()
 		t.expect.equal(after.carpets, Map1.goal)
@@ -219,7 +251,7 @@ return function(t: any)
 		t.expect.near(state:snapshot().elapsed, 12)
 		state.carpets = Map1.goal - 0.5
 		clock.time = minWipe + 20
-		t.expect.truthy((state:completeCarpet(1)))
+		t.expect.truthy((state:completeCarpet(1, 1)))
 		t.expect.truthy(state:isFinished())
 		clock.time = minWipe + 500
 		t.expect.near(state:snapshot().elapsed, minWipe + 20)
@@ -231,8 +263,8 @@ return function(t: any)
 		duo:addPlayer(2)
 		clockA.time = minWipe
 		clockB.time = minWipe
-		local _, soloMoney, soloCarpets = solo:completeCarpet(1)
-		local _, duoMoney, duoCarpets = duo:completeCarpet(1)
+		local _, soloMoney, soloCarpets = solo:completeCarpet(1, 1)
+		local _, duoMoney, duoCarpets = duo:completeCarpet(1, 1)
 		t.expect.near(duoMoney, soloMoney * 0.8)
 		t.expect.near(duoCarpets, soloCarpets * 0.8)
 	end)

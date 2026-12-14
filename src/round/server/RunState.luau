@@ -94,17 +94,27 @@ local function spend(self: RunState, price: number): boolean
 	return true
 end
 
--- returns (accepted, money paid, carpets added)
-function RunState.completeCarpet(self: RunState, key: number): (boolean, number, number)
+-- stars come from the client unchecked: only whole numbers 1..3 (rejects NaN, strings, nil)
+local function validStars(stars: any): boolean
+	return type(stars) == "number" and stars >= 1 and stars <= 3 and stars % 1 == 0
+end
+
+-- returns (accepted, money paid, carpets added); stars only scale the money
+function RunState.completeCarpet(self: RunState, key: number, stars: any): (boolean, number, number)
 	local last = self.lastDone[key]
 	local time = self.now()
-	if self.finishTime ~= nil or last == nil or time - last < Economy.minWipeSeconds(brushRadius(self)) then
+	if
+		not validStars(stars)
+		or self.finishTime ~= nil
+		or last == nil
+		or time - last < Economy.minWipeSeconds(brushRadius(self))
+	then
 		return false, 0, 0
 	end
 	self.lastDone[key] = time
 	local money, carpets = Economy.carpetReward(self.map.tools[self.toolIndex], self.toolLevels, self.map, MONEY_MULT)
 	local mult = Economy.groupMultiplier(self.playerCount)
-	money *= mult
+	money *= mult * Economy.starMultiplier(stars)
 	carpets *= mult
 	addIncome(self, money, carpets)
 	return true, money, carpets
