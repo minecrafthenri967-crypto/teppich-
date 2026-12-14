@@ -31,6 +31,9 @@ return {
 	button_tooExpensive = "Zu teuer",
 	button_max = "Max",
 	wipe_standUp = "Aufstehen",
-	-- shortcut: remove in Task 6 (client still reads it)
-	wipe_foamHint = "Tippe auf den Teppich zum Einschäumen!",
+	wipe_spray = "Halten zum Sprühen!",
+	wipe_scrub = "Schrubb den Schaum rein!",
+	wipe_squeegee = "Zieh den Dreck ab!",
+	wipe_rollUp = "Aufrollen",
+	wipe_percent = "%d %% sauber",
 }

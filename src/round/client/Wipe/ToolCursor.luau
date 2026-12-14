@@ -51,9 +51,10 @@ function ToolCursor.new(carpet: BasePart, gridSize: number)
 
 	local self = {}
 
-	-- hit: world point on the carpet; radiusCells: cleaning radius; moving: pointer moved since last frame
-	function self.show(_, hit: Vector3, radiusCells: number, toolId: string, moving: boolean)
-		ensureModel(toolId)
+	-- hit: world point on the carpet; radiusCells: cleaning radius; moving: pointer moved since last frame;
+	-- yaw (squeegee): fixed turn that points the model's -Z along the pull, replaces handle yaw and wiggle
+	function self.show(_, hit: Vector3, radiusCells: number, modelId: string, moving: boolean, yaw: number?)
+		ensureModel(modelId)
 		local radius = radiusCells * cellStuds
 		local up = carpet.CFrame.UpVector
 		ring.Size = Vector3.new(0.02, radius * 2, radius * 2)
@@ -64,10 +65,18 @@ function ToolCursor.new(carpet: BasePart, gridSize: number)
 			local footprint = model:GetAttribute("FootprintLength")
 			model:ScaleTo(math.max(0.1, radius * 2 / (if type(footprint) == "number" then footprint else FOOTPRINT_LENGTH)))
 			if moving then wiggle += 0.9 end
-			local angle = math.sin(wiggle) * math.rad(8)
 			-- Model pivot = bristle tips, handle along -X: yaw 115° points the handle toward the player, slightly right.
-			model:PivotTo(CFrame.new(hit) * carpet.CFrame.Rotation * CFrame.Angles(0, HANDLE_YAW + angle, 0))
+			local turn = yaw or HANDLE_YAW + math.sin(wiggle) * math.rad(8)
+			local hover = model:GetAttribute("HoverHeight")
+			local lift = up * (if type(hover) == "number" then hover else 0)
+			model:PivotTo(CFrame.new(hit + lift) * carpet.CFrame.Rotation * CFrame.Angles(0, turn, 0))
 		end
+	end
+
+	-- the spray gun's nozzle (attachment "Nozzle"), if the current model has one
+	function self.nozzle(_): Attachment?
+		local found = model and model:FindFirstChild("Nozzle", true)
+		return if found and found:IsA("Attachment") then found else nil
 	end
 
 	function self.hide(_)

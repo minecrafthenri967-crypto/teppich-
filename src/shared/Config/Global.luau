@@ -1,7 +1,6 @@
 --!strict
 -- Global: game-wide tuning values shared by all maps.
 return {
-	cleanThreshold = 0.9, -- shortcut: remove in Task 6 (client still reads it)
 	-- carpet flow (spec 10e): one WipeGrid per step, reset between steps
 	steps = {
 		{ id = "spray", layer = "wet", radius = 24, doneAt = 0.8 },
@@ -47,13 +46,8 @@ return {
 	},
 	-- free Creator Store sounds (ProSoundEffects / Everyedit)
 	sounds = {
-		beatWhump = "rbxassetid://9113819607", -- shortcut: remove in Task 6 (client still reads it)
-		beatThump = "rbxassetid://9113535217", -- shortcut: remove in Task 6 (client still reads it)
 		spray = "rbxassetid://9120591870", -- garden hose, high pressure (loop)
 		coin = "rbxassetid://1169806635",
 	},
-	coreMode = "beat", -- shortcut: remove in Task 6 (client still reads it)
-	beatRadius = 58, -- shortcut: remove in Task 6 (client still reads it)
-	sprayRadius = 26, -- shortcut: remove in Task 6 (client still reads it)
 	fallbackTiles = 64, -- dirt tiles per side when EditableImage is unavailable (64 -> 4096 tiles; 128 is too heavy for phones)
 }
