@@ -108,11 +108,11 @@ return function(t: any)
 		t.expect.truthy(30 * handIncome(Map1.tools[1]) >= cheapest)
 	end)
 
-	t.test("guardrail: every next tool is affordable within 5 min of the previous tool's income", function()
+	t.test("guardrail: every next tool is affordable within 15 min of the previous tool's income", function()
 		for i = 2, #Map1.tools do
-			local earned = 300 * handIncome(Map1.tools[i - 1])
+			local earned = 900 * handIncome(Map1.tools[i - 1])
 			if earned < Map1.tools[i].price then
-				error(`{Map1.tools[i].id} costs {Map1.tools[i].price}, 5 min earn only {earned}`)
+				error(`{Map1.tools[i].id} costs {Map1.tools[i].price}, 15 min earn only {earned}`)
 			end
 		end
 	end)

@@ -36,6 +36,7 @@ function WorldView.start()
 	local function ensureBots(count: number)
 		local wanted = math.min(count, #spots:GetChildren())
 		while #bots < wanted do
+			-- lihfolk-ignore: findfirstchild-chain (nil-checked on the next line)
 			local rug = spots:FindFirstChild(`Spot{#bots + 1}`) :: Model?
 			if not rug then break end
 			local model = template:Clone()
