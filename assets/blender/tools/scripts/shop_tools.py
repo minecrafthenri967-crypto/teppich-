@@ -114,7 +114,7 @@ def texture(name):
     im=bpy.data.images.new(name+'_atlas',side,side); im.pixels.foreach_set(arr.ravel())
     im.filepath_raw=str(out/(name+'_atlas.png')); im.file_format='PNG'; im.save(); im.pack()
     return im
-for name in names:
+for name in (names if __name__ == '__main__' else []):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     parts=[]; out=root/('shop' if name=='pegboard' else 'tools'); out.mkdir(exist_ok=True)
     build(name); verts=[]; faces=[]; cells=[]; smooth=[]

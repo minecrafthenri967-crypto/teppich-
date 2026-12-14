@@ -48,4 +48,14 @@ The game runs on this account. assets/blender/map1/asset_ids.md lists the old te
 | key | source | asset id |
 |---|---|---|
 | unroll | Creator Store "sfx cloth whoosh" | 111061205266488 |
-| scrubLoop, squeegee, stepDone, star, rollUp | ElevenLabs (assets/sfx, user picks the take) | pending |
+| scrubLoop | ElevenLabs assets/sfx/scrubLoop.mp3 | 71261684415507 |
+| squeegee | ElevenLabs assets/sfx/squeegee.mp3 | 71217434080136 |
+| stepDone | ElevenLabs assets/sfx/stepDone.mp3 | 91134332130801 |
+| star | ElevenLabs assets/sfx/star.mp3 | 117702889121777 |
+| rollUp | ElevenLabs assets/sfx/rollUp.mp3 | 103114768702334 |
+
+## Step tools (assets/blender/tools) — 2026-12-14
+| model | asset id | FootprintLength |
+|---|---|---|
+| spray_gun → Tools.sprayGun | 102959841382206 | 0.160 |
+| squeegee → Tools.squeegee | 110947676562732 | 3.800 |
