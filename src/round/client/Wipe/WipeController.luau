@@ -15,6 +15,7 @@ local WipeGrid = require(Shared.WipeGrid)
 local GridRenderer = require(script.Parent.GridRenderer)
 local MaskRenderer = require(script.Parent.MaskRenderer)
 local ToolCursor = require(script.Parent.ToolCursor)
+local Sfx = require(script.Parent.Sfx)
 
 local WipeController = {}
 
@@ -58,6 +59,9 @@ function WipeController.start()
 	local done = Net.get("CarpetDone")
 
 	local cursor = ToolCursor.new(carpet, size)
+	-- shortcut: fun-test core modes (spec 10d), switched live by a Studio-only button
+	local mode: string = Global.coreMode
+	local shake = 0
 
 	-- Wipe mode: the player walks freely; standing on the own mat zooms onto the carpet and enables wiping.
 	local inWipe = false
@@ -99,6 +103,21 @@ function WipeController.start()
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = standUp
 
+	if RunService:IsStudio() then
+		local switch = standUp:Clone()
+		switch.AnchorPoint = Vector2.new(1, 0)
+		switch.Position = UDim2.new(1, -16, 0, 90)
+		switch.Size = UDim2.fromOffset(200, 48)
+		switch.Visible = true
+		switch.Text = "Modus: " .. Global.coreMode
+		switch.Parent = gui
+		local order = { "wipe", "beat", "spray" }
+		switch.Activated:Connect(function()
+			local i = (table.find(order, mode) or 1) % #order + 1
+			mode = order[i]
+			switch.Text = "Modus: " .. mode
+		end)
+	end
 	local function setHidden(hidden: boolean)
 		local character = player.Character
 		if not character then return end
@@ -145,7 +164,8 @@ function WipeController.start()
 		local camera = workspace.CurrentCamera
 		if camera then
 			camera.CameraType = Enum.CameraType.Scriptable
-			camera.CFrame = point.CFrame
+			camera.CFrame = point.CFrame * CFrame.new((math.random() - 0.5) * shake, (math.random() - 0.5) * shake, 0)
+			shake *= 0.8
 			camera.FieldOfView = math.deg(2 * math.atan(math.max(0.39, 0.49 * camera.ViewportSize.Y / math.max(1, camera.ViewportSize.X))))
 		end
 	end)
@@ -173,15 +193,72 @@ function WipeController.start()
 		local pos = carpet.CFrame:PointToObjectSpace(hit.Position)
 		return Vector2.new(0.5 - pos.Z / carpet.Size.Z, 0.5 + pos.X / carpet.Size.X)
 	end
+	local function burst(at: Vector3, color: Color3, count: number, speed: number)
+		local attach = Instance.new("Attachment")
+		attach.WorldPosition = at
+		attach.Parent = carpet
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		e.Color = ColorSequence.new(color)
+		e.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 2.2)})
+		e.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1)})
+		e.Lifetime = NumberRange.new(0.4, 0.9)
+		e.Speed = NumberRange.new(speed * 0.5, speed)
+		e.SpreadAngle = Vector2.new(70, 70)
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Enabled = false
+		e.Parent = attach
+		e:Emit(count)
+		Debris:AddItem(attach, 1.2)
+	end
+	-- Fun-test "beat": every tap is a carpet-beater hit that knocks a big round patch clean.
+	local function beatHit(hit: RaycastResult)
+		local uv = uvOf(hit)
+		render("apply", grid:paintStroke(uv.X, uv.Y, uv.X, uv.Y, Global.beatRadius))
+		Sfx.play("beatWhump", 1)
+		Sfx.play("beatThump", 0.7)
+		shake = 0.35
+		burst(hit.Position, Color3.fromRGB(70, 58, 48), 18, 9)
+		for _ = 1, 5 do
+			local chunk = Instance.new("Part")
+			chunk.Size = Vector3.one * (0.12 + math.random() * 0.15)
+			chunk.Color = Color3.fromRGB(45 + math.random(20), 36, 30)
+			chunk.CanCollide = false
+			chunk.CanQuery = false
+			chunk.CFrame = CFrame.new(hit.Position + Vector3.yAxis * 0.2)
+			chunk.AssemblyLinearVelocity = Vector3.new(math.random(-8, 8), math.random(10, 16), math.random(-8, 8))
+			chunk.Parent = workspace
+			Debris:AddItem(chunk, 1.2)
+		end
+	end
+	-- Fun-test "spray": holding fires a pressure-washer jet; water mist where it lands.
+	local sprayLoop: AudioPlayer? = nil
+	local lastMist = 0
+	local function sprayAt(at: Vector3)
+		if os.clock() - lastMist < 0.05 then return end
+		lastMist = os.clock()
+		burst(at, Color3.fromRGB(200, 230, 255), 4, 6)
+	end
+	local function sprayStart()
+		if sprayLoop then return end
+		local loop = Sfx.loop("spray", 0.8)
+		loop:Play()
+		sprayLoop = loop
+	end
+	local function sprayStop()
+		if sprayLoop then sprayLoop:Destroy() sprayLoop = nil end
+	end
 	local function sample(input: InputObject)
 		local state = snapshot
-		if not inWipe or not foamed or not state or state.finished then return end
+		if not inWipe or (mode == "wipe" and not foamed) or not state or state.finished then return end
 		local hit = cast(input)
 		if not hit then previous = nil cursor:hide() return end
-		cursor:show(hit.Position, state.brushRadius, state.toolId, previous ~= nil)
+		local radius = if mode == "spray" then Global.sprayRadius else state.brushRadius
+		if mode == "wipe" then cursor:show(hit.Position, radius, state.toolId, previous ~= nil) else cursor:hide() end
+		if mode == "spray" then sprayAt(hit.Position) end
 		local uv = uvOf(hit)
 		local from = previous or uv
-		render("apply", grid:paintStroke(from.X, from.Y, uv.X, uv.Y, state.brushRadius))
+		render("apply", grid:paintStroke(from.X, from.Y, uv.X, uv.Y, radius))
 		previous = uv
 	end
 	local function foam(at: Vector2)
@@ -222,7 +299,13 @@ function WipeController.start()
 	UIS.InputBegan:Connect(function(input, processed)
 		if active or processed or not inWipe then return end
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-			if not foamed then
+			if mode == "beat" then
+				local hit = cast(input)
+				if hit then beatHit(hit) end
+				return
+			end
+			if mode == "spray" then sprayStart() end
+			if mode == "wipe" and not foamed then
 				local hit = not foaming and cast(input)
 				if hit then foam(uvOf(hit)) end
 				return
@@ -242,6 +325,7 @@ function WipeController.start()
 	UIS.InputEnded:Connect(function(input)
 		if input == active then
 			active = nil
+			sprayStop()
 			previous = nil
 			if input.UserInputType == Enum.UserInputType.Touch then cursor:hide() end
 		end
@@ -267,7 +351,8 @@ function WipeController.start()
 		Debris:AddItem(popup, 0.8)
 	end)
 	RunService.Heartbeat:Connect(function()
-		hint.Visible = inWipe and not foamed
+		hint.Visible = inWipe and mode == "wipe" and not foamed
+		if not inWipe then sprayStop() end
 		local state = snapshot
 		-- The server sends no Reward when it rejects a carpet; don't wait for it forever.
 		if awaitingReward and os.clock() - awaitingSince > 3 then
@@ -279,6 +364,9 @@ function WipeController.start()
 		awaitingReward = true
 		awaitingSince = os.clock()
 		done:FireServer()
+		Sfx.play("coin", 0.9)
+		shake = 0.2
+		burst(carpet.Position, Color3.fromRGB(255, 215, 80), 25, 14)
 		local roll = Instance.new("Part")
 		roll.Shape = Enum.PartType.Cylinder
 		roll.Material = Enum.Material.Fabric

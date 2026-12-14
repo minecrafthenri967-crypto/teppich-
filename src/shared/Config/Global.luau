@@ -5,7 +5,7 @@ return {
 	gridSize = 256, -- wipe grid cells per side (256 -> 4x3 px per cell on the 1024x768 dirt image)
 	-- a hand swipe crosses the 256-cell grid in ~0.4 s -> toothbrush (radius 6) needs ~7.7 s at 90 %
 	handCellsPerSecond = 640,
-	minWipeFactor = 0.5, -- CarpetDone faster than half the expected time is rejected
+	minWipeFactor = 0.15, -- shortcut: lowered for the fun-test (fast carpets); retune with the chosen core mode
 	groupSpeed = { 1, 1.6, 2.1, 2.5 }, -- total speed for 1-4 players
 	snapshotRate = 10, -- max State events per second
 	buyRateLimit = 10, -- buy events per second and player
@@ -30,5 +30,16 @@ return {
 		window = "rbxassetid://99191112140132",
 		coin = "rbxassetid://107743181222458",
 	},
+	-- free Creator Store sounds (ProSoundEffects / Everyedit)
+	sounds = {
+		beatWhump = "rbxassetid://9113819607", -- cloth flap, heavy
+		beatThump = "rbxassetid://9113535217", -- low end thump
+		spray = "rbxassetid://9120591870", -- garden hose, high pressure (loop)
+		coin = "rbxassetid://1169806635",
+	},
+	-- shortcut: fun-test prototype (spec 10d) — "wipe" | "beat" | "spray"; a Studio button switches live
+	coreMode = "beat",
+	beatRadius = 58, -- cells cleaned per carpet-beater hit (gridSize 256)
+	sprayRadius = 26, -- cells of the pressure-washer jet
 	fallbackTiles = 64, -- dirt tiles per side when EditableImage is unavailable (64 -> 4096 tiles; 128 is too heavy for phones)
 }
