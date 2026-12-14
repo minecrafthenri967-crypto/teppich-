@@ -31,6 +31,7 @@ return {
 	button_tooExpensive = "Zu teuer",
 	button_max = "Max",
 	wipe_standUp = "Aufstehen",
+	wipe_check = "✓",
 	wipe_spray = "Halten zum Sprühen!",
 	wipe_scrub = "Schrubb den Schaum rein!",
 	wipe_squeegee = "Zieh den Dreck ab!",

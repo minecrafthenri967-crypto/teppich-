@@ -22,8 +22,8 @@ local function player(id: string, volume: number, speed: number, loop: boolean):
 end
 
 -- one-shot with a little pitch variation so repeats don't sound robotic
-function Sfx.play(key: string, volume: number?)
-	local p = player(Global.sounds[key], volume or 1, 0.9 + math.random() * 0.2, false)
+function Sfx.play(key: string, volume: number?, speed: number?)
+	local p = player(Global.sounds[key], volume or 1, speed or (0.9 + math.random() * 0.2), false)
 	p:Play()
 	p.Ended:Once(function() p:Destroy() end)
 	task.delay(5, function() if p.Parent then p:Destroy() end end)

@@ -115,6 +115,14 @@ function WipeController.start()
 	stroke.Color = Color3.fromRGB(60, 30, 10)
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = standUp
+	local function layoutActions()
+		local paired = hud.rollUp.Visible
+		standUp.AnchorPoint = Vector2.new(if paired then 1 else 0.5, 1)
+		standUp.Position = UDim2.new(0.5, if paired then -4 else 0, 1, -20)
+		standUp.Size = if paired then hud.rollUp.Size else UDim2.fromOffset(190, 56)
+	end
+	hud.rollUp:GetPropertyChangedSignal("Visible"):Connect(layoutActions)
+	hud.rollUp:GetPropertyChangedSignal("Size"):Connect(layoutActions)
 
 	local function setHidden(hidden: boolean)
 		local character = player.Character

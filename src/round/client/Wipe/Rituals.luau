@@ -4,6 +4,7 @@
 local RunService = game:GetService("RunService")
 local Tweens = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
+local Sfx = require(script.Parent.Sfx)
 
 local Rituals = {}
 
@@ -46,11 +47,13 @@ local function run(carpet: BasePart, renderer: Revealer, seconds: number, from: 
 end
 
 function Rituals.unroll(carpet: BasePart, renderer: Revealer, seconds: number)
+	Sfx.play("unroll")
 	run(carpet, renderer, seconds, 0, 1):Destroy()
 end
 
 -- yields for the roll-up only; the flight onto the pile runs on its own
 function Rituals.rollUp(carpet: BasePart, renderer: Revealer, drop: BasePart, seconds: number)
+	Sfx.play("rollUp")
 	local roll = run(carpet, renderer, seconds, 1, 0)
 	local flash = Instance.new("Highlight")
 	flash.FillColor = Color3.new(1, 1, 1)
