@@ -27,7 +27,14 @@ HELPER = [table(l) for l in MAP.splitlines() if 'cycleSeconds' in l][0]
 TOOL_UP = {k: table(re.search(rf"toolUpgrades = {{.*?{k} = ({{[^}}]*}})", MAP, re.S).group(1)) for k in ("width", "payout", "amount")}
 HELP_UP = {k: table(re.search(rf"helperUpgrades = {{.*?{k} = ({{[^}}]*}})", MAP, re.S).group(1)) for k in ("speed", "payout", "amount")}
 GOAL = num(MAP, "goal")
-GRID, HAND, THRESH = num(GLOBAL, "gridSize"), num(GLOBAL, "handCellsPerSecond"), num(GLOBAL, "cleanThreshold")
+GRID, HAND, RITUAL = num(GLOBAL, "gridSize"), num(GLOBAL, "handCellsPerSecond"), num(GLOBAL, "ritualSeconds")
+STEPS = [table(l) for l in re.search(r"steps = {(.*?)\n\t}", GLOBAL, re.S).group(1).splitlines() if "doneAt" in l]
+STAR_MULT = [float(x) for x in re.search(r"starMoneyMult = {([^}]*)}", GLOBAL).group(1).split(",")]
+
+
+def carpet_seconds(scrub_radius):
+    """mirrors Economy.expectedCarpetSeconds (a step without radius uses the tool's brush)"""
+    return RITUAL + sum(st["doneAt"] * GRID ** 2 / (2 * st.get("radius", scrub_radius) * HAND) for st in STEPS)
 
 
 def up_price(d, lvl):
@@ -37,10 +44,11 @@ def up_price(d, lvl):
 def rates(s, slow):
     tool = TOOLS[s["tool"]]
     radius = tool["brushRadius"] * (1 + TOOL_UP["width"]["step"] * s["tw"])
-    wipe = THRESH * GRID ** 2 / (2 * radius * HAND) * slow
+    wipe = carpet_seconds(radius) * slow
     carpets = max(1, int(tool["amount"] * (1 + TOOL_UP["amount"]["step"] * s["ta"])))
     hand_c = carpets / wipe
-    hand_m = hand_c * tool["payout"] * (1 + TOOL_UP["payout"]["step"] * s["tp"])
+    # assumption: 2 stars on average
+    hand_m = hand_c * tool["payout"] * (1 + TOOL_UP["payout"]["step"] * s["tp"]) * STAR_MULT[1]
     cycle = HELPER["cycleSeconds"] / (1 + HELP_UP["speed"]["step"] * s["hs"])
     bot_c = s["bots"] * HELPER["amount"] * (1 + HELP_UP["amount"]["step"] * s["ha"]) / cycle
     bot_m = bot_c * HELPER["payout"] * (1 + HELP_UP["payout"]["step"] * s["hp"])
@@ -72,6 +80,8 @@ def main():
     s = dict(tool=0, tw=0, tp=0, ta=0, bots=0, hs=0, hp=0, ha=0)
     money = carpets = t = 0.0
     log = []
+    first_buy = None
+    early = [0.0]  # times of tool/robot buys in the first 15 min (spec: one at least every 3 min)
     while carpets < GOAL and t < 6 * 3600:
         m_rate, c_rate = rates(s, slow)
         # greedy: buy the affordable option with the best money-rate gain per coin
@@ -92,13 +102,18 @@ def main():
             _, key, price = best
             money -= price
             s["tool" if key == "tool" else key] += 1
-            if key in ("tool", "bots") and (key == "tool" or s["bots"] in (1, 5, 10, 20)):
+            first_buy = t if first_buy is None else first_buy
+            if key in ("tool", "bots") and t <= 900:
+                early.append(t)
+            if key in ("tool", "bots") and (key == "tool" or t <= 900 or s["bots"] in (1, 5, 10, 20)):
                 log.append(f"{t/60:6.1f} min  {key} -> {TOOLS[s['tool']]['id'] if key == 'tool' else s['bots']}")
             continue
         money += m_rate
         carpets += c_rate
         t += 1
     print("\n".join(log))
+    gap = max(b - a for a, b in zip(early, early[1:] + [900.0]))
+    print(f"first buy after {first_buy:.0f} s, longest gap without tool/robot buy in the first 15 min: {gap/60:.1f} min")
     print(f"=> {GOAL:,.0f} carpets after {t/60:.1f} min (hand slowness {slow})")
 
 

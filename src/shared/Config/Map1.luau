@@ -7,11 +7,12 @@ local map: Types.MapConfig = {
 	goal = 1_000_000,
 	startMoney = 0,
 	tools = {
-		{ id = "toothbrush", price = 0, brushRadius = 6, payout = 2, amount = 1 },
-		{ id = "sponge", price = 50, brushRadius = 12, payout = 3, amount = 2 },
-		{ id = "premiumSponge", price = 900, brushRadius = 20, payout = 5, amount = 5 },
-		{ id = "brush", price = 9000, brushRadius = 32, payout = 8, amount = 12 },
-		{ id = "carpetCleaner", price = 58000, brushRadius = 56, payout = 15, amount = 30 },
+		-- 3-step carpet: spray + squeegee + rituals take ~4.9 s for every tool, so later tools win by amount, not radius
+		{ id = "toothbrush", price = 0, brushRadius = 8, payout = 2, amount = 1 },
+		{ id = "sponge", price = 12, brushRadius = 12, payout = 3, amount = 4 },
+		{ id = "premiumSponge", price = 900, brushRadius = 20, payout = 5, amount = 20 },
+		{ id = "brush", price = 9000, brushRadius = 32, payout = 8, amount = 80 },
+		{ id = "carpetCleaner", price = 58000, brushRadius = 56, payout = 15, amount = 350 },
 	},
 	helpers = {
 		{ id = "vacuumRobot", price = 50, priceGrowth = 1.15, maxCount = 20, cycleSeconds = 10, payout = 2, amount = 1 },
