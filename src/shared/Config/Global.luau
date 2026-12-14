@@ -43,11 +43,24 @@ return {
 		btnGreen = "rbxassetid://94683919627703",
 		window = "rbxassetid://99191112140132",
 		coin = "rbxassetid://107743181222458",
+		-- step HUD (assets/ui/steps, docs/references/ui/steps_sheet.jpg)
+		stepSpray = "rbxassetid://125093601718860",
+		stepScrub = "rbxassetid://132146635592747",
+		stepSqueegee = "rbxassetid://80149655211542",
+		starFull = "rbxassetid://127096700896302",
+		starEmpty = "rbxassetid://97570025161826",
+		missRing = "rbxassetid://130736999532938",
 	},
-	-- free Creator Store sounds (ProSoundEffects / Everyedit)
+	-- Creator Store sounds + ElevenLabs takes picked by the user (assets/sfx)
 	sounds = {
 		spray = "rbxassetid://9120591870", -- garden hose, high pressure (loop)
 		coin = "rbxassetid://1169806635",
+		unroll = "rbxassetid://111061205266488", -- Creator Store cloth whoosh
+		scrubLoop = "rbxassetid://71261684415507", -- loop while scrubbing
+		squeegee = "rbxassetid://71217434080136", -- one per stroke
+		stepDone = "rbxassetid://91134332130801",
+		star = "rbxassetid://117702889121777", -- pitch rises per star
+		rollUp = "rbxassetid://103114768702334", -- roll-up + coins
 	},
 	fallbackTiles = 64, -- dirt tiles per side when EditableImage is unavailable (64 -> 4096 tiles; 128 is too heavy for phones)
 }
