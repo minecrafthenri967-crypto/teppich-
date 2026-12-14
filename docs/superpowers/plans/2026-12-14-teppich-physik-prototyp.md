@@ -160,6 +160,22 @@ Server und Remotes bleiben, wie sie sind (`CarpetDone(stars)`).
   - Wenn die EditableImage scheitert, kommt ein Kachel-Ersatz wie im heutigen `GridRenderer`, eine Kachel pro 4×4 Zellen, Farbe nach Mittelwerten.
   - Härte aus der Dreck-Textur: `sim:setHardness` nach Helligkeit, dunkler bedeutet härter, von 0 bis 0.9.
 
+- **Zusatz (Nutzer-Zusage, Pflicht):**
+  - **3D-Kruste:**
+    - Die Oberseite des Teppich-Netzes wird um `crustHeight(u, v) · smoothstep(dirt)` angehoben.
+    - `crustHeight` wird einmal aus `dirt_crust.png` abgeleitet, höchstens `Global.carpet.crustMax = 0.1` Studs. Die erhabenen Brocken der Textur werden hoch, der flache Film nahe 0.
+    - Damit Brocken als Form sichtbar sind, wird das Netz auf `meshCols = 97`, `meshRows = 73` verfeinert.
+    - Beim Schrubben sinkt die Kruste sichtbar.
+    - Pro Frame werden nur Vertices im geänderten Rechteck aktualisiert.
+    - Die Kruste ist zusätzlich die Härte: hohe Kruste bedeutet hart.
+  - **Muster scheint durch:**
+    - Deckkraft des Drecks = `lerp(0.45, 0.95, crustMask) · smoothstep(dirt)`, wobei `crustMask` aus derselben Ableitung kommt.
+    - Bei vollem Dreck muss das Teppichmuster auf mindestens der halben Fläche erkennbar bleiben (Kanten der Musterflächen sichtbar). Die Prüfung ist ein Pixel-Readback: Kontrast zwischen Musterflächen ≥ 15 % im Film-Bereich.
+  - **Texturen:**
+    - sauber: `rbxassetid://132423120594220` (`assets/carpet/carpet_clean.png`)
+    - Dreck: `rbxassetid://99560252233915` (`assets/carpet/dirt_crust.png`)
+    - Shampoo-Symbol: `rbxassetid://135929894727816`
+    - Sie kommen nach `Global.images.carpetClean`, `.dirtCrust` und `Global.uiImages.stepShampoo`.
 - [ ] Implementieren. Prüfen in Studio-Play per `execute_luau` (Client) mit dem Teppich an der eigenen Station:
   - Sim-Wirkungen von Hand aufrufen und `flush()` messen. Mit `os.clock` muss ein voller Pinselstrich über die Breite unter 4 ms bleiben.
   - Pixelwerte zurücklesen:
@@ -196,6 +212,10 @@ Server und Remotes bleiben, wie sie sind (`CarpetDone(stars)`).
   - `:dump(worldPos, volume)`: Die Welle fällt über die Kante, rutscht zum nächsten Bodengitter und verschwindet, mit Platschen.
   - `:pile(worldPos, volume)`: Die Welle bleibt als großer Batzen liegen.
   - `:clear()`
+- **3D-Dreckbrocken (in `FoamProps`, Nutzer-Zusage):**
+  - 30–40 kleine Brocken liegen gepoolt auf den höchsten Krusten-Stellen.
+  - Trifft sie der Wasserstrahl, lösen sie sich (unverankert, Schwung weg vom Strahl), rollen bzw. fliegen vom Teppich und verblassen nach 2 s.
+  - Methoden: `:spawnClumps(mesh, sim)`, `:blast(worldPos, dir)`.
 - **`CarpetFlow.start()`**: der ganze Ablauf pro Spieler.
   - Findet die eigene Station und baut Sim, Mesh, Paint und Props.
   - Ausrollen: `setRoll` 0 → 1 über 0.8 s mit dem Sound `unroll`.

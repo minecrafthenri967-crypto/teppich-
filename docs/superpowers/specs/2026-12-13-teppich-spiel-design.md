@@ -216,6 +216,8 @@ Nach dem ersten Spieltest von §10e: „immer noch einfach nur Ausmalen“. Vorb
 - **Steuerung:** Kein Wisch-Modus mehr von oben. Der Spieler läuft frei in seiner normalen Kamera um den eigenen Teppich. Am Teppich hat er automatisch das Werkzeug des aktuellen Schritts in der Hand; der **Werkzeugkopf liegt dort, wo Maus/Finger auf den Teppich zeigt** (Reichweite begrenzt), Schlauch bzw. Stiel gehen sichtbar von der Hand zum Kopf, die Figur dreht sich zum Kopf. Gedrückt halten = arbeiten.
 - **Teppich ist ein Objekt:** groß (12 × 9 Studs), unregelmäßige Form, Dicke mit Florkante, als verformbares 3D-Netz. Er **rollt sich wirklich aus und auf** (das Netz biegt sich um die Rolle), gibt unter der Maschine leicht nach und zittert, wenn der Wasserstrahl trifft.
 - **Dreck hat Menge statt Ein/Aus:** jede Stelle hat Dreckmenge, Härte (verkrustete Flecken) und Nässe. Ein Durchgang nimmt nur einen Teil weg, die Stelle wird allmählich heller. Trockener Dreck lässt sich kaum schrubben; Wasser läuft etwas in die Nachbarschaft.
+- **Alles in 3D (Zusage an den Nutzer):** Der Dreck ist eine **echte 3D-Kruste** mit Höhe (dicke Stellen stehen sichtbar ab und schrumpfen beim Schrubben), dazu lose 3D-Dreckbrocken, die der Wasserstrahl wegschleudert. Teppich mit Dicke/Florkante, Schaum als 3D-Batzen.
+- **Muster unter dem Dreck erkennbar** (wie im Video): dünner Schmutzfilm lässt das Teppichmuster durchscheinen, nur dicke Krusten decken es ganz ab. Texturen: `assets/carpet/carpet_clean.png` (sauber), `assets/carpet/dirt_crust.png` (Dreck).
 - **Vier Schritte wie im Vorbild:**
   1. **Schlauch:** echter Wasserstrahl, macht nass (dunkel, glänzend), spült losen Dreck an.
   2. **Shampoo:** Schaumkanone legt **3D-Schaumbatzen** ab.

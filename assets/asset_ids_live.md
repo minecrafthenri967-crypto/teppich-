@@ -59,3 +59,10 @@ The game runs on this account. assets/blender/map1/asset_ids.md lists the old te
 |---|---|---|
 | spray_gun → Tools.sprayGun | 102959841382206 | 0.160 |
 | squeegee → Tools.squeegee | 110947676562732 | 3.800 |
+
+## Physics prototype textures — 2026-12-14
+| key | file | asset id |
+|---|---|---|
+| images.carpetClean | assets/carpet/carpet_clean.png | 132423120594220 |
+| images.dirtCrust | assets/carpet/dirt_crust.png | 99560252233915 |
+| uiImages.stepShampoo | assets/ui/steps/step_shampoo.png | 135929894727816 |
