@@ -197,6 +197,18 @@ Prinzip: **„Für immer, bei jedem Lauf“**, weil man Maps neu startet, damit 
 - **Putzen in Schritten (ersetzt die Map-2-Zeile in §6):** Wohnung = **2 Schritte**: (1) Schaum per Klick auf den Eimer – der Teppich wird auf einmal eingeschäumt, (2) Schaum + Dreck wegwischen (wie bisher, Werkzeug in der Hand). Ohne Schaum kein Wischen. Hotel = **3 Schritte**: Schaum, wegwischen, dann mit dem **Hochdruckreiniger** absprühen, bis er glänzt (neue Mechanik von Map 2). Der Schaum-Schritt bekommt eigene Upgrades im Baum (z. B. schnellerer Eimer, später Auto-Schaum).
 - **Saftiges Wischen (nächster Bau-Block):** Flecken in der Dreck-Schicht, die beim vollständigen Wegwischen mit Glitzer + „Pling“ ploppen; Schaum- und Dreckpartikel an der Bürste; starker Fertig-Moment (Münz-Explosion, kurzes Kamerawackeln, Einroll-Animation). Sounds: einfache aus dem Roblox Creator Store, alles was dort nicht gut ist und alle besonderen Sounds über ElevenLabs.
 
+## 10e. Neuer Putz-Ablauf nach Analyse zweier Teppich-Spiele (Nutzer, 2026-12-14)
+
+Ersetzt die Schritt-Regel der Wohnung aus §10d und die Fun-Test-Modi (Klopfen/Sprühen). Grundlage: `docs/research/2026-12-14-teppich-spiele-analyse.md`.
+
+- **Handarbeit = Premium-Putzen, Maschinen = Masse.** Ein Teppich von Hand ist ein kurzes, befriedigendes Ritual mit mehreren Schritten und bringt viel; die Million schaffen Roboter und Maschinen.
+- **Ablauf pro Teppich (Wohnung):** Ausrollen → (1) **Sprühen** (gedrückt halten, Wasserstrahl, Dreck wird nass) → (2) **Schrubben** (gekauftes Werkzeug, Dreck wird zu Schaum) → (3) **Abziehen** (Abzieher, Schaum weg, das Muster knallt raus) → Aufrollen, Münzen, Teppich fliegt auf den Haufen. Jeder Schritt hat eigenes Werkzeug in der Hand, eigene Bewegung, eigenen Sound, eigenes Bild.
+- **Dauer:** Start (Zahnbürste, keine Upgrades) ≈ 10 s pro Teppich inklusive Ausrollen/Aufrollen, bestes Werkzeug ≈ 5–6 s.
+- **Anzeige:** Schritt-Leiste oben mit 3 Symbolen, große „% sauber“-Zahl, 3 Sterne. Schritte 1 und 2 sind bei 80 % / 75 % automatisch fertig (Rest füllt sich mit kurzem Blitz). In Schritt 3 erscheint ab 90 % „Aufrollen“; bei 99 % rollt er automatisch auf.
+- **Sterne:** 90 % = 1 Stern (×1 Geld), 95 % = 2 Sterne (×1,5), 99 % = 3 Sterne (×2). Jede Sternschwelle macht „Ding“ mit steigender Tonhöhe.
+- **Verpasste Stellen:** In Schritt 3 erscheinen ab 85 % nach kurzer Pause orange Ringe auf den schmutzigsten Stellen.
+- **Später (nicht in diesem Bau-Block):** eigene Upgrade-Äste pro Schritt im Upgrade-Baum, Maschinen übernehmen einzelne Schritte, Events (Goldene Stunde, Schaum-Sturm), Form-Teppiche, Hotel-Neuheit (z. B. Extraktor).
+
 ## 11. Bewusst dem Bauenden überlassen
 - Genaue Preise, Kurven und der konkrete Zeitplan pro Map (Leitplanken: erstes Upgrade < 30 s, alle 3–5 Min etwas Neues, Map-Dauern aus Abschnitt 6).
 - Robux-Preise (Orientierung an der Gattung: 29–699).
