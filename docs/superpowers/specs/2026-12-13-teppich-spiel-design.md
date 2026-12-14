@@ -188,6 +188,12 @@ Prinzip: **„Für immer, bei jedem Lauf“**, weil man Maps neu startet, damit 
 - **Werkzeug in der Hand:** Beim Wischen schwebt das aktuelle Werkzeug unter Finger/Maus, ein Ring zeigt die Putzfläche.
 - **Account:** Das Spiel läuft auf dem verifizierten Account 10580142461 (Place 95250976097809), damit EditableImage erlaubt ist. Der alte Place „Teppich-Test“ bleibt Testplatz.
 
+## 10d. Entscheidungen nach dem Zeittest im Vorbild-Spiel (Nutzer, 2026-12-14)
+
+- **Messung im Vorbild (erste 15 min):** etwas Neues alle 1–3 min (Werkzeug, Upgrade-Paket, Sturm ab min 5, Such-Quest min 6–11, Maulwürfe min 13); Fortschritt 0,1 % / 0,5 % / 2 % nach 5 / 10 / 15 min. Unsere Simulation (`tools/balance_sim.py`): 0 % / 0,06 % / 3,5 % – Gesamttempo passt, Dichte nicht.
+- **Reihenfolge:** zuerst das Wischen „saftig“ machen (Flecken zum Wegplatzen, Sound, Schaum/Dreck-Effekte, starker Fertig-Moment, goldener Teppich) – das Wischen ist die Kernhandlung der ganzen Stunde und fühlt sich bisher schwächer an als das Hämmern im Vorbild.
+- **Inhalt wie das Vorbild aufgebaut:** **4 Werkzeuge + 5 Maschinen/Helfer** (Team-Helfer), getragen von einem **Upgrade-Baum**: ein Zentrum „Verbesserungen“, je Werkzeug/Maschine/Spieler ein Knoten, der einen eigenen Ast mit vielen kleinen Stufen öffnet (z. B. Breite 1–4, Tempo 1–3, Wert 1–4, Glück, Kombination, Laufgeschwindigkeit). Gesperrte Knoten erscheinen als „?“ und werden nacheinander sichtbar – so entsteht alle 1–2 Minuten etwas Neues. Eigener Look, keine Kopie der Vorbild-Grafik.
+
 ## 11. Bewusst dem Bauenden überlassen
 - Genaue Preise, Kurven und der konkrete Zeitplan pro Map (Leitplanken: erstes Upgrade < 30 s, alle 3–5 Min etwas Neues, Map-Dauern aus Abschnitt 6).
 - Robux-Preise (Orientierung an der Gattung: 29–699).
