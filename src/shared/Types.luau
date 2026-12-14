@@ -3,6 +3,8 @@
 
 -- brushRadius in grid cells (Global.gridSize per side) at width level 0; payout = money per carpet; amount = carpets per finished wipe
 export type ToolDef = { id: string, price: number, brushRadius: number, payout: number, amount: number }
+-- one carpet step; radius nil = the bought tool's brushRadius; doneAt = coverage that ends the step
+export type StepDef = { id: string, layer: "wet" | "foam" | "clean", radius: number?, doneAt: number }
 export type HelperDef = {
 	id: string,
 	price: number,

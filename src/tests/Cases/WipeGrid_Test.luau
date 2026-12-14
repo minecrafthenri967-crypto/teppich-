@@ -72,6 +72,41 @@ return function(t: any)
 		t.expect.equal(#grid:paintStroke(0.5, 0.5, 0.5, 0.5, 4) > 0, true)
 	end)
 
+	t.test("cleanedIndices returns exactly the painted cells", function()
+		local grid = WipeGrid.new(SIZE)
+		grid:paintStroke(0.2, 0.3, 0.6, 0.7, 5)
+		local cleaned = grid:cleanedIndices()
+		t.expect.equal(#cleaned, math.round(grid:coverage() * SIZE * SIZE))
+		for i = 2, #cleaned do
+			t.expect.truthy(cleaned[i] > cleaned[i - 1])
+		end
+	end)
+
+	-- cleans every cell outside x 32..47 / y 64..79 with single-point strokes
+	local function gridWithOneDirtyBlock()
+		local grid = WipeGrid.new(SIZE)
+		for y = 0, SIZE - 1 do
+			for x = 0, SIZE - 1 do
+				if x < 32 or x > 47 or y < 64 or y > 79 then
+					local u, v = (x + 0.5) / SIZE, (y + 0.5) / SIZE
+					grid:paintStroke(u, v, u, v, 0.5)
+				end
+			end
+		end
+		return grid
+	end
+
+	t.test("dirtiestBlocks finds the one dirty block", function()
+		local spots = gridWithOneDirtyBlock():dirtiestBlocks(16, 3, 64)
+		t.expect.equal(#spots, 1)
+		t.expect.near(spots[1].X, 40 / SIZE, 1 / SIZE)
+		t.expect.near(spots[1].Y, 72 / SIZE, 1 / SIZE)
+	end)
+
+	t.test("dirtiestBlocks ignores blocks below minDirty", function()
+		t.expect.deepEqual(gridWithOneDirtyBlock():dirtiestBlocks(16, 3, 257), {})
+	end)
+
 	t.test("1000 strokes with radius 10 on a 128 grid take under 50 ms", function()
 		local grid = WipeGrid.new(SIZE)
 		local rng = Random.new(1)

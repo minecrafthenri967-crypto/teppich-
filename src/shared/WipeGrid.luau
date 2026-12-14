@@ -66,6 +66,50 @@ function WipeGrid.clearAll(self: WipeGrid): { number }
 	return cleaned
 end
 
+-- All clean indices, ascending (rebuilds a renderer from scratch).
+function WipeGrid.cleanedIndices(self: WipeGrid): { number }
+	local cells = self.cells
+	local cleaned = {}
+	for index = 0, self.size * self.size - 1 do
+		if buffer.readu8(cells, index) == 1 then
+			table.insert(cleaned, index)
+		end
+	end
+	return cleaned
+end
+
+-- UV centres (0..1) of up to `max` block x block squares with the most dirty cells, most first;
+-- only blocks with at least minDirty dirty cells count.
+function WipeGrid.dirtiestBlocks(self: WipeGrid, block: number, max: number, minDirty: number): { Vector2 }
+	local size, cells = self.size, self.cells
+	local found = {}
+	for by = 0, size - 1, block do
+		for bx = 0, size - 1, block do
+			local w, h = math.min(block, size - bx), math.min(block, size - by)
+			local dirty = 0
+			for y = by, by + h - 1 do
+				local row = y * size
+				for x = bx, bx + w - 1 do
+					if buffer.readu8(cells, row + x) == 0 then
+						dirty += 1
+					end
+				end
+			end
+			if dirty >= minDirty then
+				table.insert(found, { dirty = dirty, uv = Vector2.new((bx + w / 2) / size, (by + h / 2) / size) })
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.dirty > b.dirty
+	end)
+	local spots = {}
+	for i = 1, math.min(max, #found) do
+		spots[i] = found[i].uv
+	end
+	return spots
+end
+
 function WipeGrid.reset(self: WipeGrid)
 	buffer.fill(self.cells, 0, 0)
 	self.cleanCount = 0

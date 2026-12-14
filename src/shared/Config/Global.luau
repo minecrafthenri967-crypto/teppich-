@@ -2,6 +2,12 @@
 -- Global: game-wide tuning values shared by all maps.
 return {
 	cleanThreshold = 0.9, -- carpet counts as clean at 90 % coverage
+	-- carpet flow (spec 10e): one WipeGrid per step, reset between steps
+	steps = {
+		{ id = "spray", layer = "wet", radius = 24, doneAt = 0.8 },
+		{ id = "scrub", layer = "foam", radius = nil, doneAt = 0.75 }, -- nil: the bought tool's brushRadius
+		{ id = "squeegee", layer = "clean", radius = 24, doneAt = 0.95 }, -- final: doneAt is the planned coverage (2 stars), used by Economy only
+	},
 	gridSize = 256, -- wipe grid cells per side (256 -> 4x3 px per cell on the 1024x768 dirt image)
 	-- a hand swipe crosses the 256-cell grid in ~0.4 s -> toothbrush (radius 6) needs ~7.7 s at 90 %
 	handCellsPerSecond = 640,
