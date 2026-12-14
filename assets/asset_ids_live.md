@@ -33,3 +33,19 @@ The game runs on this account. assets/blender/map1/asset_ids.md lists the old te
 | pegboard | Model | 113039443786032 |
 | dirt_shaggy.png | Image | 91110559599580 |
 | foam.png | Image | 97178615853382 |
+
+## Step HUD (assets/ui/steps, from docs/references/ui/steps_sheet.jpg) — 2026-12-14
+| key | file | asset id |
+|---|---|---|
+| stepSpray | step_spray.png | 125093601718860 |
+| stepScrub | step_scrub.png | 132146635592747 |
+| stepSqueegee | step_squeegee.png | 80149655211542 |
+| starFull | star_full.png | 127096700896302 |
+| starEmpty | star_empty.png | 97570025161826 |
+| missRing | miss_ring.png | 130736999532938 |
+
+## Sounds — 2026-12-14
+| key | source | asset id |
+|---|---|---|
+| unroll | Creator Store "sfx cloth whoosh" | 111061205266488 |
+| scrubLoop, squeegee, stepDone, star, rollUp | ElevenLabs (assets/sfx, user picks the take) | pending |
