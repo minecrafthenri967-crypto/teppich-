@@ -84,10 +84,29 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	state:removePlayer(player.UserId)
 	freeStation(player)
+	buyLimiter.windows[player.UserId] = nil
 	dirty = true
 end)
 
+-- only players who own a station can wipe (also keeps the group total at the 4-player brake)
+local function ownsStation(player: Player): boolean
+	local hall = Workspace:FindFirstChild("Hall")
+	local stations = hall and hall:FindFirstChild("Stations")
+	if not stations then
+		return false
+	end
+	for _, station in stations:GetChildren() do
+		if station:GetAttribute("OwnerUserId") == player.UserId then
+			return true
+		end
+	end
+	return false
+end
+
 Net.get("CarpetDone").OnServerEvent:Connect(function(player)
+	if not ownsStation(player) then
+		return
+	end
 	local ok, money, carpets = state:completeCarpet(player.UserId)
 	if ok then
 		rewardEvent:FireClient(player, money, carpets)

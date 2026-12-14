@@ -52,7 +52,7 @@ function WorldView.start()
 		end
 	end
 
-	local currentStage = 0
+	local currentStage = -1 -- forces the first State to hide every stage at progress 0
 	local function showStage(progress: number)
 		local stage = 0
 		for i, step in PILE_STEPS do

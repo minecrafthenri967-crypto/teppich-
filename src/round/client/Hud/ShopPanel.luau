@@ -34,7 +34,7 @@ local function new(root: Frame)
 	layout.Padding = UDim.new(0,4)
 	layout.Parent = list
 	local snapshot: Types.RunSnapshot? = nil
-	local pendingUntil = 0 -- one purchase in flight; cleared by the next State or after 1.5 s
+	local pendingUntil = 0 -- one purchase in flight: blocks double taps for 0.6 s (State arrives 10x/s, so it cannot clear the lock)
 	local function section(target: string, title: string, stats: {string}, defs: {[string]: Types.UpgradeDef})
 		local heading = Style.label(list, title, offset(0,0), UDim2.new(1,-8,0,32), 23)
 		heading.TextColor3 = Style.gold
@@ -48,7 +48,7 @@ local function new(root: Frame)
 			local caption = button.Caption :: TextLabel
 			button.Activated:Connect(function()
 				if os.clock() < pendingUntil or not button.Interactable then return end
-				pendingUntil = os.clock() + 1.5
+				pendingUntil = os.clock() + 0.6
 				caption.Text = Texts.hud_wait
 				button.Interactable = false
 				buy:FireServer(target, stat)
@@ -64,7 +64,7 @@ local function new(root: Frame)
 				detail.Text = string.format(Texts.hud_level, level, def.maxLevel)
 				caption.Text = if maxed then string.upper(Texts.button_max) else
 					(if affordable then Texts.button_buy else Texts.button_tooExpensive) .. "\n" .. Format.money(price)
-				button.Interactable = affordable and not maxed and not finished
+				button.Interactable = affordable and not maxed and not finished and os.clock() >= pendingUntil
 				button.ImageColor3 = if maxed then Style.tintGold elseif affordable then Style.tintNormal else Style.tintGray
 			end)
 		end
@@ -89,7 +89,6 @@ local function new(root: Frame)
 	return {
 		update = function(state: Types.RunSnapshot)
 			snapshot = state
-			pendingUntil = 0
 			if panel.Visible then render(state) end
 		end,
 		toggle = function()

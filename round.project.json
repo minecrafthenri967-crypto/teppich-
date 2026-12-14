@@ -3,18 +3,32 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "Shared": {
+        "$path": "src/shared"
+      }
     },
     "ServerScriptService": {
-      "Round": { "$path": "src/round/server" }
+      "Round": {
+        "$path": "src/round/server"
+      }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "Round": { "$path": "src/round/client" }
+        "Round": {
+          "$path": "src/round/client"
+        }
       }
     },
     "ServerStorage": {
-      "UnitTest": { "$path": "src/tests" }
+      "UnitTest": {
+        "$path": "src/tests"
+      }
+    },
+    "Workspace": {
+      "$ignoreUnknownInstances": true,
+      "$properties": {
+        "StreamingEnabled": false
+      }
     }
   }
 }
