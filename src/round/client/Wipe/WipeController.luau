@@ -78,6 +78,18 @@ function WipeController.start()
 	standUp.Text = Texts.wipe_standUp
 	standUp.Visible = false
 	standUp.Parent = gui
+	local hint = Instance.new("TextLabel")
+	hint.AnchorPoint = Vector2.new(0.5, 0)
+	hint.Position = UDim2.new(0.5, 0, 0.22, 0)
+	hint.Size = UDim2.new(0.7, 0, 0, 44)
+	hint.BackgroundTransparency = 1
+	hint.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+	hint.TextScaled = true
+	hint.TextColor3 = Color3.new(1, 1, 1)
+	hint.TextStrokeTransparency = 0
+	hint.Text = Texts.wipe_foamHint
+	hint.Visible = false
+	hint.Parent = gui
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = standUp
@@ -155,7 +167,7 @@ function WipeController.start()
 
 	local function sample(input: InputObject)
 		local state = snapshot
-		if not inWipe or not state or state.finished then return end
+		if not inWipe or not foamed or not state or state.finished then return end
 		local hit = cast(input)
 		if not hit then previous = nil cursor:hide() return end
 		cursor:show(hit.Position, state.brushRadius, state.toolId, previous ~= nil)
@@ -166,9 +178,30 @@ function WipeController.start()
 		render("apply", grid:paintStroke(from.X, from.Y, uv.X, uv.Y, state.brushRadius))
 		previous = uv
 	end
+	-- Step 1 of 2 (spec 10d): one tap on the carpet foams it; only a foamed carpet can be wiped.
+	local foamed = false
+	local function foam()
+		foamed = true
+		render("foam")
+		local splash = Instance.new("ParticleEmitter")
+		splash.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		splash.Color = ColorSequence.new(Color3.new(1, 1, 1))
+		splash.Size = NumberSequence.new(0.6, 0)
+		splash.Lifetime = NumberRange.new(0.4, 0.7)
+		splash.Speed = NumberRange.new(4, 8)
+		splash.SpreadAngle = Vector2.new(80, 80)
+		splash.Enabled = false
+		splash.Parent = carpet
+		splash:Emit(40)
+		Debris:AddItem(splash, 1)
+	end
 	UIS.InputBegan:Connect(function(input, processed)
 		if active or processed or not inWipe then return end
 		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if not foamed then
+				if cast(input) then foam() end
+				return
+			end
 			active = input
 			sample(input)
 		end
@@ -209,6 +242,7 @@ function WipeController.start()
 		Debris:AddItem(popup, 0.8)
 	end)
 	RunService.Heartbeat:Connect(function()
+		hint.Visible = inWipe and not foamed
 		local state = snapshot
 		-- The server sends no Reward when it rejects a carpet; don't wait for it forever.
 		if awaitingReward and os.clock() - awaitingSince > 3 then
@@ -240,6 +274,7 @@ function WipeController.start()
 		previous = nil
 		grid:reset()
 		render("resetDirty")
+		foamed = false
 	end)
 end
 

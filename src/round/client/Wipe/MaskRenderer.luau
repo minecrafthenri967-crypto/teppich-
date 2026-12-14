@@ -15,6 +15,20 @@ function MaskRenderer.new(carpet: BasePart, size: number)
 		image:Destroy()
 		return nil
 	end
+	-- Foamed variant of the dirt layer, built once: dirt blended toward white with a bubbly pattern.
+	local foamed = buffer.create(buffer.len(original))
+	local w = pixels.X
+	for i = 0, buffer.len(original) - 4, 4 do
+		local p = i // 4
+		local x, y = p % w, p // w
+		local bubbles = (math.sin(x * 0.11) + math.sin(y * 0.13) + math.sin((x + y) * 0.07)) / 3
+		local k = 0.72 + 0.22 * bubbles
+		for c = 0, 2 do
+			local v = buffer.readu8(original, i + c)
+			buffer.writeu8(foamed, i + c, math.floor(v + (248 - v) * k))
+		end
+		buffer.writeu8(foamed, i + 3, 255)
+	end
 	local gui, base = GridRenderer.surface(carpet)
 	local dirt = Instance.new("ImageLabel")
 	dirt.BackgroundTransparency = 1
@@ -43,6 +57,7 @@ function MaskRenderer.new(carpet: BasePart, size: number)
 			end
 		end,
 		resetDirty = function() image:WritePixelsBuffer(Vector2.zero, pixels, original) end,
+		foam = function() image:WritePixelsBuffer(Vector2.zero, pixels, foamed) end,
 		destroy = function()
 			gui:Destroy()
 			image:Destroy()

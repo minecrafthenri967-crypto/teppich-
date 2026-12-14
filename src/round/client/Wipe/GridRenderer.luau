@@ -57,7 +57,17 @@ function GridRenderer.new(carpet: BasePart, size: number)
 		resetDirty = function()
 			for i, cell in cells do
 				cell.Visible = true
+				cell.BackgroundTransparency = 1
+				cell.ImageTransparency = 0
 				cleaned[i] = 0
+			end
+		end,
+		-- foam look without pixel access: white tile behind a faded dirt tile
+		foam = function()
+			for _, cell in cells do
+				cell.BackgroundColor3 = Color3.fromRGB(248, 248, 252)
+				cell.BackgroundTransparency = 0
+				cell.ImageTransparency = 0.65
 			end
 		end,
 		destroy = function() gui:Destroy() end,

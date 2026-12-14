@@ -31,4 +31,5 @@ return {
 	button_tooExpensive = "Zu teuer",
 	button_max = "Max",
 	wipe_standUp = "Aufstehen",
+	wipe_foamHint = "Tippe auf den Teppich zum Einschäumen!",
 }
