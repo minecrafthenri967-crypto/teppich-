@@ -15,5 +15,19 @@ return {
 		rugClean = "rbxassetid://108209396474374",
 		rugDirt = "rbxassetid://111539409929047",
 	},
+	-- the user's UI kit (assets/ui/kit, docs/references/ui/ui_kit.jpg), uploaded to the live account
+	uiImages = {
+		barFrame = "rbxassetid://79503774990091",
+		barFill = "rbxassetid://119428217936430",
+		moneyPill = "rbxassetid://86789871310688",
+		btnUpgrades = "rbxassetid://116271679601757",
+		tagGreen = "rbxassetid://118657638798624",
+		tagYellow = "rbxassetid://106654708534425",
+		tagGrey = "rbxassetid://127639211281309",
+		plaque = "rbxassetid://93509290053497",
+		btnGreen = "rbxassetid://94683919627703",
+		window = "rbxassetid://99191112140132",
+		coin = "rbxassetid://107743181222458",
+	},
 	fallbackTiles = 64, -- dirt tiles per side when EditableImage is unavailable (64 -> 4096 tiles; 128 is too heavy for phones)
 }

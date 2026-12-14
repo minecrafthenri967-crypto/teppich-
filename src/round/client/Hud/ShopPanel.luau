@@ -11,20 +11,18 @@ local offset = UDim2.fromOffset
 
 local function new(root: Frame)
 	local buy = Net.get("BuyUpgrade")
-	local panel = Style.plate(root, UDim2.fromScale(0.5,0.5), UDim2.new(1,-24,1,-32), Style.cream, 20)
+	local panel, close = Style.window(root, UDim2.fromScale(0.5,0.5), UDim2.new(1,-24,1,-32))
 	panel.AnchorPoint = Vector2.new(0.5,0.5)
-	panel.Active = true
 	panel.Visible = false
 	panel.ZIndex = 5
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(500, 530)
 	limit.Parent = panel
-	Style.label(panel, Texts.hud_upgrades, offset(14,6), UDim2.new(1,-84,0,50), 35)
-	local close = Style.button(panel, Texts.button_closeIcon, UDim2.new(1,-58,0,8), offset(48,48), Color3.fromHex("F0574A"), 24)
+	Style.label(panel, Texts.hud_upgrades, offset(24,14), UDim2.new(1,-100,0,46), 35)
 	close.Activated:Connect(function() panel.Visible = false end)
 	local list = Instance.new("ScrollingFrame")
-	list.Position = offset(8,66)
-	list.Size = UDim2.new(1,-16,1,-76)
+	list.Position = offset(20,66)
+	list.Size = UDim2.new(1,-40,1,-86)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.CanvasSize = offset(0,0)
@@ -46,10 +44,8 @@ local function new(root: Frame)
 			local name = if stat == "payout" then Texts.hud_payout else Texts["upgrade_" .. stat]
 			Style.label(row, name, offset(2,0), UDim2.new(0.58,-4,0,28), 23)
 			local detail = Style.label(row, "", offset(2,29), UDim2.new(0.58,-4,0,23), 18)
-			local button = Style.button(row, "", UDim2.new(0.58,2,0,4), UDim2.new(0.42,-6,0,48), Style.green, 13)
+			local button = Style.button(row, "", UDim2.new(0.58,2,0,4), UDim2.new(0.42,-6,0,48), 16)
 			local caption = button.Caption :: TextLabel
-			local gradient = button.UIGradient :: UIGradient
-			local green = gradient.Color
 			button.Activated:Connect(function()
 				if os.clock() < pendingUntil or not button.Interactable then return end
 				pendingUntil = os.clock() + 1.5
@@ -69,7 +65,7 @@ local function new(root: Frame)
 				caption.Text = if maxed then string.upper(Texts.button_max) else
 					(if affordable then Texts.button_buy else Texts.button_tooExpensive) .. "\n" .. Format.money(price)
 				button.Interactable = affordable and not maxed and not finished
-				gradient.Color = if maxed then ColorSequence.new(Style.gold) elseif affordable then green else ColorSequence.new(Style.gray)
+				button.ImageColor3 = if maxed then Style.tintGold elseif affordable then Style.tintNormal else Style.tintGray
 			end)
 		end
 		return function(titleText: string, levels: {[string]: number}?, money: number, finished: boolean)

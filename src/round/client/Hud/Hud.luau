@@ -20,36 +20,44 @@ local function start()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local root = Style.frame(gui, offset(0,0), UDim2.fromScale(1,1))
-	local wallet = Style.plate(root, offset(12,0), offset(164,55), Style.gold, 26)
-	Style.coin(wallet, offset(7,9), 37)
-	local money = Style.label(wallet, "", offset(47,1), UDim2.new(1,-53,0,31), 27)
-	local rate = Style.label(wallet, "", offset(44,30), UDim2.new(1,-49,0,23), 20)
+	-- money pill (kit 658 x 205, coin on the left ~22 %)
+	local wallet = Style.image(root, "moneyPill", offset(12,0), offset(200,62))
+	local money = Style.label(wallet, "", UDim2.fromScale(0.25,0.08), UDim2.fromScale(0.7,0.52), 30)
+	local rate = Style.label(wallet, "", UDim2.fromScale(0.27,0.58), UDim2.fromScale(0.6,0.32), 18)
 	rate.TextColor3 = Color3.fromHex("8BFF42")
-	local bar = Style.plate(root, UDim2.fromScale(0.5,0), offset(320,40), Color3.fromHex("A94C22"), 20)
+	-- progress bar (kit 1182 x 197): frame on top, orange fill clipped to the progress inside its dark track
+	local bar = Style.frame(root, UDim2.fromScale(0.5,0), offset(360,60))
 	bar.AnchorPoint = Vector2.new(0.5,0)
-	local track = Style.frame(bar, offset(2,2), UDim2.new(1,-4,1,-4))
-	local fill = Style.plate(track, offset(0,0), offset(0,0), Color3.fromHex("FF9416"), 18)
-	local rug = Style.plate(bar, offset(3,5), offset(30,27), Color3.fromHex("EC3189"), 5)
-	rug.Rotation = -28
-	Style.plate(rug, offset(7,6), offset(15,14), Style.gold, 3)
-	Style.plate(rug, offset(-3,19), offset(34,9), Color3.fromHex("B741AC"), 5)
-	local count = Style.label(bar, "", offset(37,1), UDim2.new(1,-44,1,-2), 27)
-	local upgrades = Style.button(root, "", UDim2.new(1,-12,0.44,0), offset(64,64), Style.blue, 32)
+	local track = Style.frame(bar, UDim2.fromScale(0.135,0.2), UDim2.fromScale(0.845,0.6))
+	local clip = Style.frame(track, offset(0,0), UDim2.fromScale(0,1))
+	clip.ClipsDescendants = true
+	local fill = Style.image(clip, "barFill", offset(0,0), UDim2.fromScale(1,1))
+	fill.ScaleType = Enum.ScaleType.Stretch
+	local function fitFill() fill.Size = UDim2.fromOffset(track.AbsoluteSize.X, track.AbsoluteSize.Y) end
+	track:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitFill)
+	fitFill()
+	local frameImage = Style.image(bar, "barFrame", offset(0,0), UDim2.fromScale(1,1))
+	frameImage.ZIndex = 1
+	track.ZIndex = 2 -- the frame's dark track is opaque, so the fill draws above it
+	local count = Style.label(bar, "", UDim2.fromScale(0.16,0.12), UDim2.fromScale(0.8,0.76), 30)
+	count.ZIndex = 3
+	-- upgrades button (kit round blue button with green arrow)
+	local upgrades = Style.imageButton(root, "btnUpgrades", UDim2.new(1,-12,0.44,0), offset(72,72))
 	upgrades.AnchorPoint = Vector2.new(1,0.5)
-	local arrow = Style.label(upgrades, "⬆", offset(4,-2), offset(56,58), 48)
-	arrow.TextColor3 = Style.green
-	Style.label(upgrades, Texts.hud_upgrades, offset(-8,49), offset(80,24), 17)
+	Style.label(upgrades, Texts.hud_upgrades, UDim2.new(0,-10,1,-6), UDim2.new(1,20,0,24), 18)
 	local shop = ShopPanel.new(root)
 	upgrades.Activated:Connect(shop.toggle)
 
 	local function layout()
 		local width = root.AbsoluteSize.X
-		local inset = GuiService:GetGuiInset()
-		local top = math.max(6, inset.Y - root.AbsolutePosition.Y + 5)
+		local top = math.max(6, 5 - root.AbsolutePosition.Y)
 		local narrow = width < 640
 		wallet.Position = offset(10,top)
-		bar.Size = offset(math.min(320,width-24),38)
-		bar.Position = UDim2.new(0.5,0,0,top + (if narrow then 65 else 6))
+		-- A centered bar needs the same clearance on both sides to leave room for the wallet.
+		local available = if narrow then width - 24 else width - 440
+		local barWidth = math.clamp(available, 0, 360)
+		bar.Size = offset(barWidth, barWidth / 6)
+		bar.Position = UDim2.new(0.5,0,0,top + (if narrow then 68 else 2))
 	end
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layout)
@@ -67,8 +75,7 @@ local function start()
 			then (string.format("%.2f",state.moneyPerSecond):gsub("0+$",""):gsub("%.$",""):gsub("%.",",")) else Format.money(state.moneyPerSecond)
 		rate.Text = string.format(Texts.hud_rate,income)
 		count.Text = string.format(Texts.hud_progress,Format.count(state.carpets),Format.count(state.goal))
-		fill.Visible = state.carpets > 0
-		fill.Size = UDim2.fromScale(math.clamp(state.carpets / state.goal,0,1),1)
+		clip.Size = UDim2.fromScale(math.clamp(state.carpets / state.goal,0,1),1)
 		shop.update(state)
 		if state.finished then finish(state.elapsed) end
 	end)
