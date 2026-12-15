@@ -108,7 +108,8 @@ return function(t: any)
 				sim:shampoo(0.5, 0.5, DT)
 			end
 			local before = sim:cell(CENTER)
-			for _ = 1, 15 do -- 0.25 s: soft dirt is not used up yet, so this compares rates
+			-- brush just long enough to loosen ~0.3 of soft dirt: nothing is used up yet, so this compares rates
+			for _ = 1, math.max(1, math.floor(0.3 / (Global.brush.power * DT))) do
 				sim:brush(0.5, 0.5, 8, DT)
 			end
 			return before - (sim:cell(CENTER))
@@ -118,6 +119,30 @@ return function(t: any)
 		t.expect.truthy(soft >= 3 * hard)
 		-- one frame never takes a cell from dirty to clean
 		t.expect.truthy(Global.brush.power * DT < 1 - Global.levels.clean)
+	end)
+
+	t.test("spots an earlier step missed stay workable: shampoo wets, wet carpet without foam scrubs slower", function()
+		local sim = new()
+		for _ = 1, 30 do
+			sim:shampoo(0.5, 0.5, DT)
+		end
+		local _, _, wet = sim:cell(CENTER)
+		t.expect.truthy(wet >= 0.5) -- no hose here, the shampoo wetted it
+		local function loss(foamed: boolean): number
+			local s = new()
+			for _ = 1, 60 do
+				s:hose(0.5, 0.5, DT)
+				if foamed then s:shampoo(0.5, 0.5, DT) end
+			end
+			local before = s:cell(CENTER)
+			for _ = 1, math.max(1, math.floor(0.3 / (Global.brush.power * DT))) do
+				s:brush(0.5, 0.5, 8, DT)
+			end
+			return before - (s:cell(CENTER))
+		end
+		local bare, foamed = loss(false), loss(true)
+		t.expect.truthy(bare > 0.02) -- a wet carpet without foam still scrubs ...
+		t.expect.truthy(bare < 0.5 * foamed) -- ... but clearly slower than with foam
 	end)
 
 	t.test("brushing moves dirt into grime and keeps total", function()
@@ -244,6 +269,42 @@ return function(t: any)
 			lastU, lastV = u, v
 		end)
 		t.expect.truthy(sim:share("clean") >= 0.99)
+	end)
+
+	t.test("every step stays reachable when each earlier step stops right at its doneAt", function()
+		-- a player at 10 studs/s in lanes one tool-width apart; each step ends the moment it is done,
+		-- so what it missed must be taken along by the later steps (Review Focus 3)
+		local sim = new()
+		local speed = 10 * W / Global.carpet.width
+		local function untilDone(radius: number, fn: (number, number, boolean) -> (), check: () -> boolean, maxPasses: number): boolean
+			local spacing = 1.8 * radius
+			local frames = math.ceil((W + 2 * radius) / speed / DT)
+			for pass = 1, maxPasses do
+				local y = if pass % 2 == 1 then 0.5 * spacing else spacing
+				while y < H + radius do
+					for f = 0, frames do
+						fn((-radius + f * speed * DT) / W, y / H, f == 0)
+						sim:tick(DT)
+						if f % 6 == 0 and check() then return true end
+					end
+					y += spacing
+				end
+			end
+			return check()
+		end
+		local steps = Global.steps
+		t.expect.truthy(untilDone(Global.hose.radius, function(u, v) sim:hose(u, v, DT) end,
+			function() return sim:share(steps[1].metric) >= steps[1].doneAt end, 2))
+		t.expect.truthy(untilDone(Global.shampoo.radius, function(u, v) sim:shampoo(u, v, DT) end,
+			function() return sim:share(steps[2].metric) >= steps[2].doneAt end, 2))
+		local machine = 8 * Global.brush.cellsPerToolRadius -- the start tool (toothbrush)
+		t.expect.truthy(untilDone(machine, function(u, v) sim:brush(u, v, machine, DT) end,
+			function() return sim:share(steps[3].metric) >= steps[3].doneAt end, 4))
+		local lastU, lastV = 0, 0
+		t.expect.truthy(untilDone(Global.squeegee.halfWidth, function(u, v, first)
+			if not first then sim:squeegee(lastU, lastV, u, v) end
+			lastU, lastV = u, v
+		end, function() return sim:share("clean") >= Global.rollUpAt end, 3))
 	end)
 
 	t.test("tick spreads wetness but never above the source", function()

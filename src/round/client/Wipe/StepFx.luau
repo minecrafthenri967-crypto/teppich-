@@ -1,5 +1,6 @@
 --!strict
--- StepFx: per-step effects of the carpet flow: water / shampoo jet (Beam from the gun's nozzle), mist,
+-- StepFx: per-step effects of the carpet flow: water / shampoo fan spray from the gun's nozzle (droplet cone,
+-- fan and core beams, splashes over the whole effect disc), mist,
 -- foam flakes, squeegee droplets, loop sounds, the step-done flash, star sparkles and the missed-spot rings
 -- lying on the carpet surface. All instances are made once in new().
 local RunService = game:GetService("RunService")
@@ -29,7 +30,7 @@ local function emitter(parent: Attachment, texture: string, tint: Color3, size: 
 end
 
 type State = {
-	carpet: BasePart, hit: Attachment, jet: Beam,
+	carpet: BasePart, hit: Attachment, jet: Beam, fan: Beam, spout: Attachment, droplets: ParticleEmitter,
 	mist: ParticleEmitter, flakes: ParticleEmitter, drops: ParticleEmitter, sparkle: ParticleEmitter,
 	spray: AudioPlayer, scrub: AudioPlayer,
 	rings: { Part }, ringTweens: { Tween }, flash: Highlight, heartbeat: RBXScriptConnection?,
@@ -41,15 +42,39 @@ function StepFx.new(carpet: BasePart): StepFx
 	local hit = Instance.new("Attachment")
 	hit.Name = "WipeHit"
 	hit.Parent = carpet
+	-- core: the dense middle of the spray; fan: the full sheet, as wide as the effect disc where it lands
 	local jet = Instance.new("Beam")
 	jet.FaceCamera = true
-	jet.Width0, jet.Width1 = 0.06, 0.3
-	jet.Color = ColorSequence.new(Color3.fromRGB(142, 223, 255))
-	jet.Transparency = NumberSequence.new(0.18)
-	jet.LightEmission = 0.3
+	jet.Width0, jet.Width1 = 0.12, 0.5
+	jet.Transparency = NumberSequence.new(0.1, 0.3)
+	jet.LightEmission = 0.35
 	jet.Enabled = false
 	jet.Attachment1 = hit
 	jet.Parent = hit
+	local fan = Instance.new("Beam")
+	fan.FaceCamera = true
+	fan.Width0, fan.Width1 = 0.2, 2
+	fan.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.7, 0.45), NumberSequenceKeypoint.new(1, 0.6),
+	})
+	fan.LightEmission = 0.25
+	fan.Enabled = false
+	fan.Attachment1 = hit
+	fan.Parent = hit
+	-- droplets: a cone from the nozzle whose spread covers exactly the effect disc (set per frame)
+	local spout = Instance.new("Attachment")
+	spout.Name = "JetSpout"
+	spout.Parent = carpet
+	local droplets = Instance.new("ParticleEmitter")
+	droplets.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	droplets.Size = NumberSequence.new(0.1, 0.32)
+	droplets.Transparency = NumberSequence.new(0.1, 0.65)
+	droplets.Speed = NumberRange.new(34, 38)
+	droplets.Lifetime = NumberRange.new(0.2)
+	droplets.EmissionDirection = Enum.NormalId.Front
+	droplets.LightEmission = 0.3
+	droplets.Rate = 0
+	droplets.Parent = spout
 	local flash = Instance.new("Highlight")
 	flash.FillColor = Color3.new(1, 1, 1)
 	flash.FillTransparency = 1
@@ -85,8 +110,8 @@ function StepFx.new(carpet: BasePart): StepFx
 			{ Size = Vector3.new(RING_SIZE * 1.22, 0.02, RING_SIZE * 1.22) })
 	end
 	local self: StepFx = setmetatable({
-		carpet = carpet, hit = hit, jet = jet,
-		mist = emitter(hit, "smoke_main", Color3.fromRGB(172, 224, 255), 0.22),
+		carpet = carpet, hit = hit, jet = jet, fan = fan, spout = spout, droplets = droplets,
+		mist = emitter(hit, "smoke_main", Color3.fromRGB(190, 232, 255), 0.45),
 		flakes = emitter(hit, "smoke_main", Color3.fromRGB(255, 253, 242), 0.18),
 		drops = emitter(hit, "smoke_main", Color3.fromRGB(117, 77, 42), 0.10),
 		sparkle = emitter(hit, "sparkles_main", Color3.fromRGB(255, 214, 83), 0.36),
@@ -105,6 +130,8 @@ function StepFx.release(self: StepFx)
 	self.spray:Stop()
 	self.scrub:Stop()
 	self.jet.Enabled = false
+	self.fan.Enabled = false
+	self.droplets.Rate = 0
 	self.previous = nil
 	self.stroking = false
 end
@@ -114,8 +141,9 @@ function StepFx.press(self: StepFx, stepId: string)
 	if stepId == "hose" or stepId == "shampoo" then self.spray:Play() end
 end
 
--- One working frame at the tool head `hit` (on the carpet surface). nozzle: the gun's nozzle for the jet.
-function StepFx.stroke(self: StepFx, stepId: string, hit: Vector3, nozzle: Attachment?)
+-- One working frame at the tool head `hit` (on the carpet surface). nozzle: the gun's nozzle for the spray;
+-- radius: studs the spray covers around hit (the sim's effect radius).
+function StepFx.stroke(self: StepFx, stepId: string, hit: Vector3, nozzle: Attachment?, radius: number?)
 	local delta = hit - (self.previous or hit)
 	local moved = self.previous ~= nil and delta.Magnitude > 0.001
 	local now = os.clock()
@@ -124,12 +152,39 @@ function StepFx.stroke(self: StepFx, stepId: string, hit: Vector3, nozzle: Attac
 	local p: ParticleEmitter
 	if stepId == "hose" or stepId == "shampoo" then
 		local shampoo = stepId == "shampoo"
-		self.jet.Color = ColorSequence.new(if shampoo then Color3.fromRGB(255, 255, 250) else Color3.fromRGB(142, 223, 255))
-		self.jet.Width1 = if shampoo then 0.45 else 0.3
-		self.jet.Attachment0 = nozzle
-		self.jet.Enabled = nozzle ~= nil
+		local color = ColorSequence.new(if shampoo then Color3.fromRGB(255, 255, 250) else Color3.fromRGB(150, 222, 255))
+		local r = radius or 1
+		self.jet.Color, self.fan.Color, self.droplets.Color = color, color, color
+		self.fan.Width1 = 2 * r
+		self.jet.Width1 = 0.45 * r
+		self.jet.Attachment0, self.fan.Attachment0 = nozzle, nozzle
+		self.jet.Enabled, self.fan.Enabled = nozzle ~= nil, nozzle ~= nil
+		if nozzle then
+			local from = nozzle.WorldPosition
+			local distance = (hit - from).Magnitude
+			if distance > 0.05 then
+				self.spout.WorldCFrame = CFrame.lookAt(from, hit)
+				local half = math.deg(math.atan(r / distance))
+				self.droplets.SpreadAngle = Vector2.new(half, half)
+				self.droplets.Lifetime = NumberRange.new(distance / 36)
+				self.droplets.Rate = 260
+			end
+		end
 		if not self.spray.IsPlaying then self.spray:Play() end
 		p = if shampoo then self.flakes else self.mist
+		-- splashes all over the covered disc
+		if now - self.lastEmit >= 0.04 then
+			self.lastEmit = now
+			for _ = 1, 4 do
+				local angle, d = math.random() * 2 * math.pi, r * math.sqrt(math.random())
+				self.hit.WorldPosition = hit + Vector3.new(math.cos(angle) * d, 0.05, math.sin(angle) * d)
+				p:Emit(1)
+			end
+			self.hit.WorldPosition = hit + Vector3.yAxis * 0.03
+		end
+		self.stroking = true
+		self.previous = hit
+		return
 	elseif stepId == "brush" then
 		self.hit.WorldPosition = hit + Vector3.yAxis * 0.2
 		if moved and not self.scrub.IsPlaying then self.scrub:Play() end
@@ -149,6 +204,8 @@ end
 -- The jet points at nothing (head off the carpet or out of reach): stop the effects, keep the loop state.
 function StepFx.idle(self: StepFx)
 	self.jet.Enabled = false
+	self.fan.Enabled = false
+	self.droplets.Rate = 0
 	self.previous = nil
 end
 
@@ -183,7 +240,7 @@ function StepFx.destroy(self: StepFx)
 	self:release()
 	self:showMissed({})
 	for _, ring in self.rings do ring:Destroy() end
-	for _, instance in { self.hit, self.flash, self.spray, self.scrub } do instance:Destroy() end
+	for _, instance in { self.hit, self.spout, self.flash, self.spray, self.scrub } do instance:Destroy() end
 end
 
 return StepFx

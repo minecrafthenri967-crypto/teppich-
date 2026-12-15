@@ -1,7 +1,8 @@
 --!strict
 -- ToolRig: the tool of the current step in the player's hand while walking around the carpet (spec 10f).
 -- The head sits where the pointer hits the carpet plane, at most Global.work.reach studs from the root:
---   hose / shampoo: the spray gun hovers over the spot, a hose (Beam) runs from the right hand to it
+--   hose / shampoo: the spray gun is held at the right hand, its nozzle aimed at the head; one green hose
+--     continues the gun's green stub along the floor to the hose reel on the wall (Hall.Props.hose_reel)
 --   brush: a spinning floor pad (machine radius) with the bought tool model on top, a pole from the hand
 --   squeegee: the squeegee model on a pole, its lip across the smoothed pull direction
 -- While working the character faces the head (AutoRotate off); release() / unequip() give it back.
@@ -13,10 +14,18 @@ ToolRig.__index = ToolRig
 
 local PARK = CFrame.new(0, -500, 0)
 local POLE_COLOR = Color3.fromRGB(205, 205, 210)
-local HOSE_COLOR = Color3.fromRGB(40, 44, 52)
 local PAD_COLOR = Color3.fromRGB(38, 52, 92)
 local SPIN_SPEED = 14 -- radians per second while working
 local DIR_SMOOTHING = 10 -- 1/s, squeegee pull direction
+-- spray gun model space (assets/blender/tools/scripts/contact_tools.py, export turned 60 deg about X;
+-- checked against the mesh vertices): pivot = nozzle outlet
+local GUN_GRIP = Vector3.new(0, 2.40, 2.31) -- middle of the yellow grip
+local GUN_AIM = CFrame.lookAt(Vector3.zero, Vector3.new(0, -0.866, -0.5)) -- -Z = spray direction
+local STUB_END = Vector3.new(0, 2.138, 3.336) -- end of the green hose stub
+local STUB_DIR = Vector3.new(0, -0.243, 0.970)
+local HOSE_COLOR = Color3.fromRGB(33, 143, 57) -- the stub's green in the gun texture (exact pixel match)
+local HOSE_RADIUS = 0.09 -- the stub's radius
+local HOSE_SPANS = { 3, 6, 18, 6 } -- segments: stub -> drop -> floor -> wall -> reel
 
 export type ToolRig = typeof(setmetatable(
 	{} :: {
@@ -29,9 +38,10 @@ export type ToolRig = typeof(setmetatable(
 		modelScale: number,
 		pole: Part,
 		pad: Part,
-		handAttachment: Attachment,
-		gunAttachment: Attachment,
-		hose: Beam,
+		reel: BasePart?,
+		hoseParts: { BasePart }, -- segments, then joint balls
+		hoseFrames: { CFrame },
+		hoseShown: boolean,
 		head: Vector3?,
 		pull: Vector3, -- smoothed horizontal pull direction (squeegee)
 		lastHead: Vector3?,
@@ -61,29 +71,31 @@ end
 function ToolRig.new(player: Player): ToolRig
 	local folder = Instance.new("Folder")
 	folder.Name = "ToolRig"
-	folder.Parent = workspace
 	local pole = part("Pole", POLE_COLOR, Enum.Material.Metal, folder)
 	pole.Size = Vector3.new(0.12, 0.12, 1)
 	local pad = part("Pad", PAD_COLOR, Enum.Material.SmoothPlastic, folder)
 	pad.Shape = Enum.PartType.Cylinder -- plain pad; Task 4 gives the machine its look
-	local gunAttachment = Instance.new("Attachment")
-	gunAttachment.Name = "HoseEnd"
-	gunAttachment.Parent = workspace.Terrain
-	local handAttachment = Instance.new("Attachment")
-	handAttachment.Name = "HoseStart"
-	handAttachment.Parent = workspace.Terrain
-	local hose = Instance.new("Beam")
-	hose.Attachment0 = handAttachment
-	hose.Attachment1 = gunAttachment
-	hose.Width0, hose.Width1 = 0.14, 0.14
-	hose.Color = ColorSequence.new(HOSE_COLOR)
-	hose.Transparency = NumberSequence.new(0)
-	hose.LightInfluence = 1
-	hose.FaceCamera = true
-	hose.CurveSize0, hose.CurveSize1 = 0.8, -0.8 -- sags like a hose
-	hose.Segments = 12
-	hose.Enabled = false
-	hose.Parent = workspace.Terrain
+	local hoseParts = {}
+	local segments = 0
+	for _, n in HOSE_SPANS do segments += n end
+	for k = 1, 2 * segments - 1 do -- segments, then a ball at every inner joint so bends stay round
+		local p = part("Hose", HOSE_COLOR, Enum.Material.Plastic, folder)
+		if k <= segments then
+			p.Shape = Enum.PartType.Cylinder
+		else
+			p.Shape = Enum.PartType.Ball
+			p.Size = Vector3.one * 2 * HOSE_RADIUS
+		end
+		hoseParts[k] = p
+	end
+	folder.Parent = workspace
+	local hall = workspace:FindFirstChild("Hall")
+	local props = hall and hall:FindFirstChild("Props")
+	local reelModel = props and props:FindFirstChild("hose_reel")
+	local reel = if reelModel and reelModel:IsA("BasePart") then reelModel
+		elseif reelModel then reelModel:FindFirstChildWhichIsA("BasePart", true)
+		else nil
+	if not reel then warn("ToolRig: Hall.Props.hose_reel missing, the hose ends on the floor") end
 	return setmetatable({
 		player = player,
 		tools = ReplicatedStorage:WaitForChild("Tools", 10),
@@ -94,9 +106,10 @@ function ToolRig.new(player: Player): ToolRig
 		modelScale = 1,
 		pole = pole,
 		pad = pad,
-		handAttachment = handAttachment,
-		gunAttachment = gunAttachment,
-		hose = hose,
+		reel = reel,
+		hoseParts = hoseParts,
+		hoseFrames = table.create(#hoseParts, PARK),
+		hoseShown = true,
 		head = nil,
 		pull = Vector3.zAxis,
 		lastHead = nil,
@@ -154,6 +167,14 @@ function ToolRig.equip(self: ToolRig, stepId: string, machineId: string?, padRad
 	self.model = clone
 end
 
+function ToolRig._hideHose(self: ToolRig)
+	if not self.hoseShown then return end
+	self.hoseShown = false
+	table.clear(self.hoseFrames)
+	for k = 1, #self.hoseParts do self.hoseFrames[k] = PARK end
+	workspace:BulkMoveTo(self.hoseParts, self.hoseFrames, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
 -- Puts the tool away (walked off, died, step finished). Gives the character its turning back.
 function ToolRig.unequip(self: ToolRig)
 	self:release()
@@ -166,33 +187,118 @@ function ToolRig.unequip(self: ToolRig)
 	self.lastHead = nil
 	self.pole.CFrame = PARK
 	self.pad.CFrame = PARK
-	self.hose.Enabled = false
+	self:_hideHose()
 end
 
-local function characterParts(self: ToolRig): (BasePart?, Humanoid?, BasePart?)
+local function characterParts(self: ToolRig): (BasePart?, Humanoid?, Vector3?)
 	local character = self.player.Character
 	if not character then return nil, nil, nil end
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
-	return if root and root:IsA("BasePart") then root else nil,
-		humanoid,
-		if hand and hand:IsA("BasePart") then hand else nil
+	local grip = hand and hand:FindFirstChild("RightGripAttachment")
+	local handPos = if grip and grip:IsA("Attachment") then grip.WorldPosition
+		elseif hand and hand:IsA("BasePart") then hand.Position
+		else nil
+	return if root and root:IsA("BasePart") then root else nil, humanoid, handPos
+end
+
+-- the spray line runs this far beside the grip (the barrel is not in line with the hand)
+local GUN_OFFSET = (-GUN_GRIP - (-GUN_GRIP):Dot(GUN_AIM.LookVector) * GUN_AIM.LookVector).Magnitude
+
+-- Gun pivot with the grip at the hand, upright, its spray line through target. In the vertical plane through
+-- the target the aim angle is elevation - asin(offset / distance). A target closer than the gun is long gets a
+-- steep downward aim instead (the nozzle hangs above it; the jet is drawn to the target anyway).
+local function gunPivot(handPos: Vector3, target: Vector3, scale: number, facing: Vector3): CFrame
+	local toTarget = target - handPos
+	local flat = Vector3.new(toTarget.X, 0, toTarget.Z)
+	local ahead = if flat.Magnitude > 1e-3 then flat.Unit else facing
+	local distance = math.max(toTarget.Magnitude, GUN_OFFSET * scale + 1e-3)
+	local theta = math.atan2(toTarget.Y, flat.Magnitude) - math.asin(GUN_OFFSET * scale / distance)
+	local length = (GUN_GRIP * scale).Magnitude
+	if distance < length + 0.3 then theta = math.rad(-75) end
+	local aim = ahead * math.cos(theta) + Vector3.yAxis * math.sin(theta)
+	local turn = CFrame.lookAt(Vector3.zero, aim) * GUN_AIM:Inverse()
+	return CFrame.new(handPos) * turn * CFrame.new(-GUN_GRIP * scale)
+end
+
+-- Catmull-Rom point between p1 and p2
+local function spline(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: number): Vector3
+	local t2, t3 = t * t, t * t * t
+	return 0.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3)
+end
+
+-- The green hose: from the stub end (continuing its direction) down to the floor, along the floor to
+-- the wall under the reel and up into it. Lies on the carpet where it crosses it.
+function ToolRig._layHose(self: ToolRig, pivot: CFrame, surfaceY: ((Vector3) -> number)?)
+	local stubEnd = pivot:PointToWorldSpace(STUB_END * self.modelScale)
+	local stubDir = pivot:VectorToWorldSpace(STUB_DIR)
+	local function ground(p: Vector3): number
+		return (if surfaceY then surfaceY(p) else p.Y) + HOSE_RADIUS
+	end
+	local drop = stubEnd + stubDir * 0.7
+	local reel = self.reel
+	local exit: Vector3
+	local toWall: Vector3
+	if reel then
+		local flat = Vector3.new(stubEnd.X - reel.Position.X, 0, stubEnd.Z - reel.Position.Z)
+		toWall = if flat.Magnitude > 0.01 then -flat.Unit else Vector3.xAxis
+		exit = reel.Position - toWall * 0.55 - Vector3.yAxis * 0.75 -- lower front of the drum, facing the hall
+	else
+		toWall = Vector3.new(stubDir.X, 0, stubDir.Z).Unit
+		exit = drop + toWall * 3
+	end
+	local onFloor = Vector3.new(drop.X, 0, drop.Z) + toWall * 0.8
+	onFloor = Vector3.new(onFloor.X, ground(onFloor), onFloor.Z)
+	local atWall = Vector3.new(exit.X, 0, exit.Z) - toWall * 0.9
+	atWall = Vector3.new(atWall.X, ground(atWall), atWall.Z)
+	local points = { stubEnd - stubDir, stubEnd, drop, onFloor, atWall, exit, exit + Vector3.yAxis }
+	local samples = { stubEnd }
+	for span = 1, 4 do
+		local p0, p1, p2, p3 = points[span], points[span + 1], points[span + 2], points[span + 3]
+		for k = 1, HOSE_SPANS[span] do
+			local p = spline(p0, p1, p2, p3, k / HOSE_SPANS[span])
+			if span >= 2 and span <= 3 then p = Vector3.new(p.X, math.max(p.Y, ground(p)), p.Z) end -- never under the floor
+			table.insert(samples, p)
+		end
+	end
+	local parts, frames = self.hoseParts, self.hoseFrames
+	local segments = #samples - 1
+	for k = 1, segments do
+		local a, b = samples[k], samples[k + 1]
+		local length = (b - a).Magnitude
+		local seg = parts[k]
+		seg.Size = Vector3.new(math.max(0.01, length), 2 * HOSE_RADIUS, 2 * HOSE_RADIUS)
+		-- the cylinder axis is X: turn lookAt's -Z onto +X
+		frames[k] = if length > 1e-4 then CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0) else CFrame.new(a)
+		if k < segments then frames[segments + k] = CFrame.new(b) end
+	end
+	self.hoseShown = true
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 -- Pointer point on the carpet plane (or nil). Clamps it to the reach, places and turns the tool.
--- surfaceY: the carpet surface height under the clamped point (crust included).
+-- surfaceY: the visible surface height under a point (carpet with crust, or the floor).
 -- working: the button is held (spins the machine, turns the character).
 function ToolRig.aim(self: ToolRig, worldHit: Vector3?, surfaceY: ((Vector3) -> number)?, working: boolean?, dt: number?)
-	local root, humanoid, hand = characterParts(self)
-	if not worldHit or not root or not self.model or not self.stepId then
+	local root, humanoid, handPos = characterParts(self)
+	local model = self.model
+	local stepId = self.stepId
+	local holdsGun = stepId == "hose" or stepId == "shampoo"
+	if not worldHit or not root or not model or not stepId then
 		self.head = nil
 		self.lastHead = nil
 		self:release()
-		if self.model then self.model:PivotTo(PARK) end
 		self.pole.CFrame = PARK
 		self.pad.CFrame = PARK
-		self.hose.Enabled = false
+		if model and holdsGun and root and handPos then -- no pointer (touch released): the gun stays in hand
+			local pivot = gunPivot(handPos, root.Position + root.CFrame.LookVector * 6 - Vector3.yAxis * 3, self.modelScale, root.CFrame.LookVector)
+			model:PivotTo(pivot)
+			self:_layHose(pivot, surfaceY)
+		else
+			if model then model:PivotTo(PARK) end
+			self:_hideHose()
+		end
 		return
 	end
 	local step = dt or 1 / 60
@@ -215,24 +321,15 @@ function ToolRig.aim(self: ToolRig, worldHit: Vector3?, surfaceY: ((Vector3) -> 
 	self.lastHead = head
 	self.head = head
 
-	local model = self.model :: Model
-	local toPlayer = Vector3.new(root.Position.X - head.X, 0, root.Position.Z - head.Z)
-	local facing = if toPlayer.Magnitude > 0.05 then toPlayer.Unit else Vector3.zAxis
-	local handPos = if hand then hand.Position else root.Position + Vector3.yAxis
-	local stepId = self.stepId
-	self.hose.Enabled = false
+	local hand = handPos or root.Position + Vector3.yAxis
 	self.pad.CFrame = PARK
-	if stepId == "hose" or stepId == "shampoo" then
-		-- gun hovers over the spot, nozzle (pivot) above it, its handle (+Z) toward the player
-		local hover = model:GetAttribute("HoverHeight")
-		local lift = (if type(hover) == "number" then hover else 1) * self.modelScale
-		local cf = CFrame.lookAt(head + Vector3.yAxis * lift, head + Vector3.yAxis * lift - facing)
-		model:PivotTo(cf)
-		self.gunAttachment.WorldPosition = cf:PointToWorldSpace(Vector3.new(0, 2.6, 2.9) * self.modelScale)
-		self.handAttachment.WorldPosition = handPos
-		self.hose.Enabled = true
+	if holdsGun then
+		local pivot = gunPivot(hand, head, self.modelScale, root.CFrame.LookVector)
+		model:PivotTo(pivot)
+		self:_layHose(pivot, surfaceY)
 		self.pole.CFrame = PARK
 	else
+		self:_hideHose()
 		local top: Vector3
 		if stepId == "brush" then
 			if working then self.spin += step * SPIN_SPEED end
@@ -245,9 +342,9 @@ function ToolRig.aim(self: ToolRig, worldHit: Vector3?, surfaceY: ((Vector3) -> 
 			model:PivotTo(CFrame.lookAt(head, head - self.pull))
 			top = head + Vector3.yAxis * 0.25
 		end
-		local length = (handPos - top).Magnitude
+		local length = (hand - top).Magnitude
 		self.pole.Size = Vector3.new(0.12, 0.12, math.max(0.1, length))
-		self.pole.CFrame = CFrame.lookAt((handPos + top) / 2, top)
+		self.pole.CFrame = CFrame.lookAt((hand + top) / 2, top)
 	end
 	-- face the head while working
 	if working and humanoid then
@@ -292,9 +389,6 @@ end
 function ToolRig.destroy(self: ToolRig)
 	self:unequip()
 	self.folder:Destroy()
-	self.hose:Destroy()
-	self.handAttachment:Destroy()
-	self.gunAttachment:Destroy()
 end
 
 return ToolRig

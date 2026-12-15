@@ -1,7 +1,7 @@
 --!strict
 --!native
 -- CarpetPaint: draws the CarpetSim into one EditableImage, per pixel, with the cell values bilinearly
--- blended (no tiles, no circles): clean/dirt textures by dirt, wet darkens with a slight sheen, foam texture tinted
+-- blended (no tiles, no circles): clean/dirt textures by dirt, wet darkens and glints on the bright fibres and lumps, foam texture tinted
 -- by its grime, floor-machine swirl rings in the foam; a thin dirt film lets the pattern show, crust lumps cover it.
 -- flush() redraws only what changed, budgeted per frame; flush(true) draws everything now (after new/reset).
 -- attach(mesh) also feeds the 3D crust (CarpetMesh:setCrust / crustChanged).
@@ -44,7 +44,7 @@ export type CarpetPaint = typeof(setmetatable(
 		mesh: Mesh?,
 		nearest: { number }, -- cell -> itself, or the nearest inside cell for cells outside the shape
 		-- per-cell look values (A dirt mix, G clean multiplier, K dirt multiplier, FA foam opacity, FT foam grime share)
-		cA: { number }, cK: { number }, cG: { number }, cFA: { number }, cFT: { number },
+		cA: { number }, cK: { number }, cG: { number }, cFA: { number }, cFT: { number }, cW: { number },
 		colCell: { number }, colFrac: { number }, rowCell: { number }, rowFrac: { number },
 		spanX0: { number }, -- per pixel row (1-based): dirty pixel span waiting for a redraw
 		spanX1: { number },
@@ -106,7 +106,7 @@ function CarpetPaint.new(sim: CarpetSim.CarpetSim, cleanImageId: string, dirtIma
 		mesh = nil,
 		nearest = {},
 		cA = table.create(sw * sh, 0), cK = table.create(sw * sh, 1), cG = table.create(sw * sh, 0),
-		cFA = table.create(sw * sh, 0), cFT = table.create(sw * sh, 0),
+		cFA = table.create(sw * sh, 0), cFT = table.create(sw * sh, 0), cW = table.create(sw * sh, 0),
 		colCell = {}, colFrac = {}, rowCell = {}, rowFrac = {},
 		spanX0 = table.create(h, 0), spanX1 = table.create(h, w - 1), cursor = 0, fullPending = true,
 		lastSwirl = nil,
@@ -355,16 +355,16 @@ function CarpetPaint._render(self: CarpetPaint, px0: number, py0: number, px1: n
 	local kx0, kx1 = colCell[px0 + 1], colCell[px1 + 1] + 1
 	local ky0, ky1 = rowCell[py0 + 1], rowCell[py1 + 1] + 1
 	local nearest = self.nearest
-	local cA, cK, cG, cFA, cFT = self.cA, self.cK, self.cG, self.cFA, self.cFT
+	local cA, cK, cG, cFA, cFT, cW = self.cA, self.cK, self.cG, self.cFA, self.cFT, self.cW
 	for y = ky0, ky1 do
 		for x = kx0, kx1 do
 			local i = y * sw + x
 			local dirt, hard, wet, foam, grime = sim:cell(nearest[i])
 			local d = math.clamp(dirt, 0, 1)
-			local sheen = 1 + 0.08 * wet -- wet fibres shine a little, scaled by their brightness
 			cA[i + 1] = d * d * (3 - 2 * d)
-			cG[i + 1] = (1 - 0.2 * wet) * sheen -- wet carpet is darker
-			cK[i + 1] = (1 - 0.35 * wet) * (1 - 0.25 * hard) * sheen -- wet and crusty dirt even more
+			cG[i + 1] = 1 - 0.3 * wet -- wet carpet is darker
+			cK[i + 1] = (1 - 0.5 * wet) * (1 - 0.25 * hard) -- wet and crusty dirt even more (the glint is added per pixel)
+			cW[i + 1] = wet
 			cFA[i + 1] = math.min(foam, 1)
 			cFT[i + 1] = if foam + grime > 0 then grime / (foam + grime) else 0
 		end
@@ -375,7 +375,7 @@ function CarpetPaint._render(self: CarpetPaint, px0: number, py0: number, px1: n
 	local out = buffer.create(rw * rh * 4)
 	local clean, dirtTex, foamTex, swirlBuf, crust = self.clean, self.dirt, self.foam, self.swirlBuf, self.crust
 	local gr, gg, gb = FOAM_GRIMY[1] / 255, FOAM_GRIMY[2] / 255, FOAM_GRIMY[3] / 255
-	local vA, vCK, vDK, vFA, vFT = {}, {}, {}, {}, {}
+	local vA, vCK, vDK, vFA, vFT, vW = {}, {}, {}, {}, {}, {}
 	local o = 0
 	for py = py0, py1 do
 		local fy = rowFrac[py + 1]
@@ -388,6 +388,7 @@ function CarpetPaint._render(self: CarpetPaint, px0: number, py0: number, px1: n
 			vDK[x] = cK[i0] + (cK[i1] - cK[i0]) * fy
 			vFA[x] = cFA[i0] + (cFA[i1] - cFA[i0]) * fy
 			vFT[x] = cFT[i0] + (cFT[i1] - cFT[i0]) * fy
+			vW[x] = cW[i0] + (cW[i1] - cW[i0]) * fy
 		end
 		local p = (py * w + px0) * 4
 		local q = py * w + px0
@@ -404,6 +405,17 @@ function CarpetPaint._render(self: CarpetPaint, px0: number, py0: number, px1: n
 			local r = cr + (buffer.readu8(dirtTex, p) * dk - cr) * mixD
 			local g = cg + (buffer.readu8(dirtTex, p + 1) * dk - cg) * mixD
 			local b = cb + (buffer.readu8(dirtTex, p + 2) * dk - cb) * mixD
+			local wet = vW[x] + (vW[x1] - vW[x]) * fx
+			if wet > 0.01 then
+				-- wet glint: the bright fibres and the tops of the lumps catch the light
+				local cl = buffer.readu8(clean, p) + buffer.readu8(clean, p + 1) + buffer.readu8(clean, p + 2)
+				local dl = buffer.readu8(dirtTex, p) + buffer.readu8(dirtTex, p + 1) + buffer.readu8(dirtTex, p + 2)
+				local lum = (cl + (dl - cl) * mixD) / 3
+				local glint = wet * (6 + 0.55 * math.max(0, lum - 70))
+				r += glint
+				g += glint
+				b += glint * 1.08
+			end
 			local foamA = vFA[x] + (vFA[x1] - vFA[x]) * fx
 			if foamA > 0.002 then
 				local alpha = foamA * buffer.readu8(foamTex, p + 3) / 255

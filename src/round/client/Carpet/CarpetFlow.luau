@@ -279,7 +279,9 @@ function CarpetFlow.start()
 			end
 		end
 		if current.id == "hose" or current.id == "shampoo" then
-			fx:stroke(current.id, head, rig:nozzle()) -- the jet also hits the floor, but only the carpet gets wet
+			-- the spray covers exactly the sim's effect disc; it also hits the floor, but only the carpet gets wet
+			local radiusCells = if current.id == "hose" then Global.hose.radius else Global.shampoo.radius
+			fx:stroke(current.id, head, rig:nozzle(), radiusCells * CELL)
 			if not uv then
 				lastUV = nil
 				return

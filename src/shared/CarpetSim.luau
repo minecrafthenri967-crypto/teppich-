@@ -181,20 +181,23 @@ function CarpetSim.hose(self: CarpetSim, u: number, v: number, dt: number)
 	end)
 end
 
+-- Foam, and the soapy water wets too (spots the hose missed are taken along).
 function CarpetSim.shampoo(self: CarpetSim, u: number, v: number, dt: number)
 	local cfg = Global.shampoo
 	self:_disc(u, v, cfg.radius, function(i, weight)
 		local foam = readf(self.foam, i)
 		writef(self.foam, i, math.max(foam, math.min(FOAM_MAX, foam + cfg.foamRate * dt * weight)))
+		writef(self.wet, i, math.min(1, readf(self.wet, i) + cfg.wetRate * dt * weight))
 	end)
 end
 
--- Loosens dirt into the foam (needs wet and foam; crusts are slower) and whips up existing foam.
+-- Loosens dirt into the foam (needs wet; without foam only bareFoam as fast; crusts are slower) and whips up existing foam.
 function CarpetSim.brush(self: CarpetSim, u: number, v: number, radius: number, dt: number)
 	local cfg = Global.brush
 	self:_disc(u, v, radius, function(i, weight)
 		local dirt, foam = readf(self.dirt, i), readf(self.foam, i)
-		local rate = cfg.power * dt * readf(self.wet, i) * math.min(foam, 1) * (1 - cfg.hardSlow * readf(self.hard, i)) * weight
+		local soap = cfg.bareFoam + (1 - cfg.bareFoam) * math.min(foam, 1)
+		local rate = cfg.power * dt * readf(self.wet, i) * soap * (1 - cfg.hardSlow * readf(self.hard, i)) * weight
 		local loosened = math.floor(math.min(dirt, rate) * GRID) / GRID
 		if loosened > 0 then
 			writef(self.dirt, i, dirt - loosened)
@@ -239,7 +242,7 @@ function CarpetSim.squeegee(self: CarpetSim, u0: number, v0: number, u1: number,
 					writef(self.wet, i, readf(self.wet, i) * 0.3)
 					if pass > 0 then
 						local dirt = readf(self.dirt, i)
-						writef(self.dirt, i, math.max(0, dirt - cfg.strip * (1 - readf(self.hard, i)) * pass))
+						writef(self.dirt, i, math.max(0, dirt - cfg.strip * (1 - cfg.hardStrip * readf(self.hard, i)) * pass))
 					end
 				end
 			end
