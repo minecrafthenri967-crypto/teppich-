@@ -36,6 +36,16 @@ return function(t: any)
 		t.expect.near(Economy.brushRadius(tool, 2, up.width), tool.brushRadius * (1 + 2 * up.width.step))
 	end)
 
+	t.test("machineCells: the start machine is a big disc, bigger tools give bigger discs", function()
+		local studs = Global.carpet.width / Global.carpet.simW
+		local start = Economy.machineCells(Map1.tools[1].brushRadius) * studs
+		t.expect.truthy(start >= 1.2 and start <= 1.5) -- spec 10f / reference video: ~2.5 studs across
+		for i = 2, #Map1.tools do
+			t.expect.truthy(Economy.machineCells(Map1.tools[i].brushRadius) > Economy.machineCells(Map1.tools[i - 1].brushRadius))
+		end
+		t.expect.truthy(Economy.machineCells(Map1.tools[#Map1.tools].brushRadius) * studs < Global.carpet.depth / 2) -- still a tool, not the carpet
+	end)
+
 	t.test("minWipeSeconds is the expected carpet time times minWipeFactor", function()
 		t.expect.near(Economy.minWipeSeconds(3), Economy.expectedCarpetSeconds(3) * Global.minWipeFactor)
 	end)

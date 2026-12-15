@@ -13,6 +13,7 @@
       }
     },
     "StarterPlayer": {
+      "$properties": { "CameraMode": "LockFirstPerson" },
       "StarterPlayerScripts": {
         "Round": {
           "$path": "src/round/client"

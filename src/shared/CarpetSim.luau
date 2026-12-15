@@ -237,8 +237,12 @@ function CarpetSim.shampoo(self: CarpetSim, u: number, v: number, dt: number)
 end
 
 -- Loosens dirt into the foam (needs wet; without foam only bareFoam as fast; crusts are slower) and whips up existing foam.
-function CarpetSim.brush(self: CarpetSim, u: number, v: number, radius: number, dt: number)
+-- The floor machine cleans at full strength out to brush.edge of its radius (what you see is what cleans).
+-- Returns the dirt loosened this call and how many crust cells (hard >= 0.5) just came clean ("pops").
+function CarpetSim.brush(self: CarpetSim, u: number, v: number, radius: number, dt: number): (number, number)
 	local cfg = Global.brush
+	local scrubbed = Global.levels.scrubbed
+	local total, pops = 0, 0
 	self:_disc(u, v, radius, function(i, weight)
 		local dirt, foam = readf(self.dirt, i), readf(self.foam, i)
 		local soap = cfg.bareFoam + (1 - cfg.bareFoam) * math.min(foam, 1)
@@ -246,12 +250,16 @@ function CarpetSim.brush(self: CarpetSim, u: number, v: number, radius: number, 
 		local loosened = math.floor(math.min(dirt, rate) * GRID) / GRID
 		if loosened > 0 then
 			writef(self.dirt, i, dirt - loosened)
+			writef(self.crust, i, math.min(readf(self.crust, i), math.max(0, (dirt - loosened - scrubbed) / (1 - scrubbed))))
 			writef(self.grime, i, readf(self.grime, i) + loosened)
+			total += loosened
+			if dirt > scrubbed and dirt - loosened <= scrubbed and readf(self.hard, i) >= 0.5 then pops += 1 end
 		end
 		if foam > 0 then -- a dry carpet does not foam
 			writef(self.foam, i, math.max(foam, math.min(FOAM_MAX, foam + cfg.whip * dt * weight)))
 		end
-	end)
+	end, cfg.edge)
+	return total, pops
 end
 
 -- Squeegee lip swept from (u0, v0) to (u1, v1): a capsule of halfWidth cells.
@@ -287,7 +295,9 @@ function CarpetSim.squeegee(self: CarpetSim, u0: number, v0: number, u1: number,
 					writef(self.wet, i, readf(self.wet, i) * 0.3)
 					if pass > 0 then
 						local dirt = readf(self.dirt, i)
-						writef(self.dirt, i, math.max(0, dirt - cfg.strip * (1 - cfg.hardStrip * readf(self.hard, i)) * pass))
+						local remaining = math.max(0, dirt - cfg.strip * (1 - cfg.hardStrip * readf(self.hard, i)) * pass)
+						writef(self.dirt, i, remaining)
+						writef(self.crust, i, math.min(readf(self.crust, i), math.max(0, (remaining - Global.levels.clean) / (1 - Global.levels.clean))))
 					end
 				end
 			end

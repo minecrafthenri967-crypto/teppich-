@@ -13,13 +13,15 @@ return function(t: any)
 	local robot = Map1.helpers[1]
 	local minWipe = Economy.minWipeSeconds(Economy.brushRadius(toothbrush, 0, Map1.toolUpgrades.width))
 
-	-- returns a fresh run with one player (key 1) and a controllable clock
+	-- returns a fresh run with one player (key 1) whose dirty carpet is placed at time 0, and a controllable clock
 	local function newRun()
 		local clock = { time = 0 }
 		local state = RunState.new(Map1, function()
 			return clock.time
 		end)
 		state:addPlayer(1)
+		state:pickUpCarpet(1)
+		state:placeCarpet(1)
 		return state, clock
 	end
 
@@ -74,11 +76,83 @@ return function(t: any)
 		t.expect.near(carpets, expCarpets)
 		t.expect.near(state:snapshot().money, expMoney)
 		t.expect.near(state:snapshot().carpets, expCarpets)
-		-- the next carpet needs another full minWipeSeconds
+		-- the next carpet needs another full minWipeSeconds from its placement
+		t.expect.truthy(state:pickUpCarpet(1))
+		t.expect.truthy(state:placeCarpet(1))
 		clock.time = minWipe * 1.5
 		t.expect.falsy((state:completeCarpet(1, 1)))
-		clock.time = minWipe * 2
+		t.expect.truthy(state:pickUpCarpet(1))
+		t.expect.truthy(state:placeCarpet(1))
+		clock.time = minWipe * 2.5
 		t.expect.truthy((state:completeCarpet(1, 1)))
+	end)
+
+	t.test("completeCarpet without a picked-up and placed carpet is rejected", function()
+		local clock = { time = 0 }
+		local state = RunState.new(Map1, function()
+			return clock.time
+		end)
+		state:addPlayer(1)
+		clock.time = minWipe * 10
+		t.expect.falsy((state:completeCarpet(1, 1)))
+		t.expect.truthy(state:pickUpCarpet(1))
+		t.expect.falsy((state:completeCarpet(1, 1))) -- carried, not placed
+		t.expect.equal(state:carpetState(1), "carrying")
+		t.expect.equal(state:snapshot().money, Map1.startMoney)
+	end)
+
+	t.test("one carpet at a time: no pickup while carrying or while one is placed", function()
+		local state = newRun()
+		t.expect.equal(state:carpetState(1), "placed")
+		t.expect.falsy(state:pickUpCarpet(1))
+		t.expect.falsy(state:placeCarpet(1))
+		local fresh = RunState.new(Map1, os.clock)
+		fresh:addPlayer(1)
+		t.expect.falsy(fresh:placeCarpet(1)) -- nothing carried
+		t.expect.truthy(fresh:pickUpCarpet(1))
+		t.expect.falsy(fresh:pickUpCarpet(1))
+		t.expect.falsy(fresh:pickUpCarpet(2)) -- unknown player
+	end)
+
+	t.test("minWipeSeconds count from placement, not from pickup or join", function()
+		local clock = { time = 0 }
+		local state = RunState.new(Map1, function()
+			return clock.time
+		end)
+		state:addPlayer(1)
+		state:pickUpCarpet(1)
+		clock.time = minWipe * 5 -- a long walk from the mountain
+		state:placeCarpet(1)
+		clock.time = minWipe * 5.9
+		t.expect.falsy((state:completeCarpet(1, 1)))
+		t.expect.equal(state:carpetState(1), nil) -- a rejected attempt uses the carpet up
+		state:pickUpCarpet(1)
+		state:placeCarpet(1)
+		clock.time = minWipe * 6.9 + 1e-6
+		t.expect.truthy((state:completeCarpet(1, 1)))
+		t.expect.equal(state:carpetState(1), nil)
+	end)
+
+	t.test("dropping a carried carpet (death) frees the hands; a placed carpet stays", function()
+		local state = newRun()
+		t.expect.falsy(state:dropCarpet(1)) -- placed carpets are not dropped
+		t.expect.equal(state:carpetState(1), "placed")
+		local fresh = RunState.new(Map1, os.clock)
+		fresh:addPlayer(1)
+		fresh:pickUpCarpet(1)
+		t.expect.truthy(fresh:dropCarpet(1))
+		t.expect.equal(fresh:carpetState(1), nil)
+		t.expect.truthy(fresh:pickUpCarpet(1))
+	end)
+
+	t.test("no pickup after the run is finished", function()
+		local clock = { time = 0 }
+		local state = RunState.new(Map1, function()
+			return clock.time
+		end)
+		state:addPlayer(1)
+		state.finishTime = 1
+		t.expect.falsy(state:pickUpCarpet(1))
 	end)
 
 	t.test("3 stars pay exactly twice 1 star", function()

@@ -1,12 +1,12 @@
 --!strict
 -- Net: one RemoteEvent per name under ReplicatedStorage.Remotes.
--- Client -> Server: CarpetDone(stars: 1..3), BuyTool(toolId), BuyUpgrade(target, stat), BuyHelper(helperId)
--- Server -> Client: State(snapshot), Reward(money, carpets), RunFinished(elapsed)
+-- Client -> Server: CarpetPickup(), CarpetPlaced(), CarpetDone(stars: 1..3), BuyTool(toolId), BuyUpgrade(target, stat), BuyHelper(helperId)
+-- Server -> Client: State(snapshot), Reward(money, carpets), RunFinished(elapsed); player attribute CarpetState
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = {}
 
-Net.names = { "CarpetDone", "BuyTool", "BuyUpgrade", "BuyHelper", "State", "Reward", "RunFinished", "RedeemCode" }
+Net.names = { "CarpetPickup", "CarpetPlaced", "CarpetDone", "BuyTool", "BuyUpgrade", "BuyHelper", "State", "Reward", "RunFinished", "RedeemCode" }
 
 -- Server only: creates the Remotes folder and its events (idempotent).
 function Net.create(): ()

@@ -25,7 +25,7 @@ local BLOB_MAX = 0.9 -- studs, a whipped blob
 local DUMPS = 3
 local CELL = Global.carpet.width / Global.carpet.simW -- studs per sim cell
 
-type Blob = { part: Part, size: number, grime: number, pos: Vector3, alive: boolean }
+type Blob = { parts: { Part }, angle: number, size: number, grime: number, pos: Vector3, alive: boolean }
 type Clump = { part: Part, state: "off" | "rest" | "flying" | "fading", t: number }
 
 export type FoamProps = typeof(setmetatable(
@@ -71,7 +71,11 @@ function FoamProps.new(mesh: CarpetMesh.CarpetMesh): FoamProps
 	folder.Name = "CarpetProps"
 	local blobs = table.create(CFG.foamMax)
 	for k = 1, CFG.foamMax do
-		blobs[k] = { part = prop("Foam", FOAM_WHITE, Enum.Material.SmoothPlastic, true, folder), size = 0, grime = 0, pos = Vector3.zero, alive = false }
+		local parts = table.create(4)
+		for index = 1, 4 do
+			parts[index] = prop("FoamLobe", FOAM_WHITE, Enum.Material.SmoothPlastic, true, folder)
+		end
+		blobs[k] = { parts = parts, angle = 0, size = 0, grime = 0, pos = Vector3.zero, alive = false }
 	end
 	local dumps = {}
 	for k = 1, DUMPS do
@@ -125,13 +129,24 @@ function FoamProps.new(mesh: CarpetMesh.CarpetMesh): FoamProps
 	return self
 end
 
-local function placeBlob(blob: Blob)
-	local s = blob.size
-	blob.part.Size = Vector3.new(s, s * 0.55, s)
-	blob.part.CFrame = CFrame.new(blob.pos + Vector3.yAxis * s * 0.2)
-	blob.part.Color = FOAM_WHITE:Lerp(FOAM_GRIMY, blob.grime)
-end
+-- Overlapping low lobes give each patch a broken, bubbly outline.
+local LOBES = {
+	{ offset = Vector3.new(0, 0.06, 0), size = Vector3.new(0.94, 0.23, 0.70) },
+	{ offset = Vector3.new(-0.31, 0.05, 0.12), size = Vector3.new(0.55, 0.19, 0.58) },
+	{ offset = Vector3.new(0.23, 0.07, 0.23), size = Vector3.new(0.60, 0.25, 0.49) },
+	{ offset = Vector3.new(0.15, 0.045, -0.28), size = Vector3.new(0.50, 0.17, 0.48) },
+}
 
+local function placeBlob(blob: Blob)
+	local pose = CFrame.new(blob.pos) * CFrame.Angles(0, blob.angle, 0)
+	local tint = FOAM_WHITE:Lerp(FOAM_GRIMY, blob.grime)
+	for index, part in blob.parts do
+		local lobe = LOBES[index]
+		part.Size = lobe.size * blob.size
+		part.CFrame = pose * CFrame.new(lobe.offset * blob.size)
+		part.Color = tint
+	end
+end
 -- a free blob, else the oldest one is recycled
 function FoamProps._takeBlob(self: FoamProps): Blob
 	local blobs = self.blobs
@@ -153,7 +168,16 @@ function FoamProps.spawnAt(self: FoamProps, worldPos: Vector3, size: number)
 	local blob = self:_takeBlob()
 	local angle, r = math.random() * 2 * math.pi, math.random() * size * 0.7
 	blob.pos = worldPos + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
-	blob.size = size * (0.55 + 0.45 * math.random())
+		local uv = self.mesh:uvAt(blob.pos)
+	if not uv then
+		blob.pos = worldPos
+		uv = self.mesh:uvAt(worldPos)
+	end
+	if uv then
+		blob.pos = self.mesh:worldAt(uv.X, uv.Y) + Vector3.yAxis * self.mesh:liftAt(uv.X, uv.Y)
+	end
+	blob.angle = math.random() * 2 * math.pi
+	blob.size = size * (0.65 + 0.40 * math.random())
 	blob.grime = 0
 	blob.alive = true
 	placeBlob(blob)
@@ -185,7 +209,7 @@ function FoamProps.absorb(self: FoamProps, worldPos: Vector3, bladeDir: Vector3,
 	for _, blob in self.blobs do
 		if blob.alive and onLip(blob.pos) then
 			blob.alive = false
-			blob.part.CFrame = PARK
+			for _, part in blob.parts do part.CFrame = PARK end
 			count += 1
 		end
 	end
@@ -300,8 +324,8 @@ function FoamProps.spawnClumps(self: FoamProps, mesh: CarpetMesh.CarpetMesh, sim
 		part.Transparency = 0
 		if cell then
 			local u, v = (cell.X + 0.5) / sim.w, (cell.Y + 0.5) / sim.h
-			local s = 0.14 + 0.16 * math.random()
-			part.Size = Vector3.new(s, s * 0.7, s * (0.8 + 0.4 * math.random()))
+			local s = 0.24 + 0.22 * math.random()
+			part.Size = Vector3.new(s, s * 0.35, s * (0.8 + 0.4 * math.random()))
 			part.Color = DIRT_COLOR:Lerp(Color3.fromRGB(110, 92, 58), math.random() * 0.6)
 			local top = mesh:worldAt(u, v) + Vector3.yAxis * (mesh:liftAt(u, v) + s * 0.25)
 			part.CFrame = CFrame.new(top) * CFrame.Angles(math.random() * 0.6, math.random() * 6.3, math.random() * 0.6)
@@ -327,6 +351,7 @@ function FoamProps.blast(self: FoamProps, worldPos: Vector3, dir: Vector3, radiu
 				clump.t = os.clock()
 				part.Anchored = false
 				part.CanCollide = true
+				part.CustomPhysicalProperties = PhysicalProperties.new(1.3, 0.6, 0.15)
 				part.AssemblyLinearVelocity = flat * speed * (0.7 + 0.6 * math.random())
 					+ Vector3.yAxis * speed * (0.4 + 0.3 * math.random())
 					+ flat:Cross(Vector3.yAxis) * speed * (math.random() - 0.5) * 0.6
@@ -355,7 +380,7 @@ end
 function FoamProps.clear(self: FoamProps)
 	for _, blob in self.blobs do
 		blob.alive = false
-		blob.part.CFrame = PARK
+		for _, part in blob.parts do part.CFrame = PARK end
 	end
 	self.wavePart.CFrame = PARK
 	for _, clump in self.clumps do

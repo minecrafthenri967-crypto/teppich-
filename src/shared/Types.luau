@@ -1,7 +1,7 @@
 --!strict
 -- Shared types: the contract between server, client and config.
 
--- brushRadius at width level 0 (machine radius = brushRadius * Global.brush.cellsPerToolRadius sim cells);
+-- brushRadius at width level 0 (floor machine radius = Economy.machineCells(brushRadius) sim cells);
 -- payout = money per carpet; amount = carpets per finished wipe
 export type ToolDef = { id: string, price: number, brushRadius: number, payout: number, amount: number }
 -- one carpet step: done when CarpetSim:share(metric) >= doneAt; the final step has no doneAt (stars, roll-up)

@@ -11,6 +11,8 @@ local MONEY_MULT = 1 -- Phase 1: no money boosts yet
 local RunState = {}
 RunState.__index = RunState
 
+export type CarpetState = "carrying" | "placed"
+
 type Fields = {
 	map: Types.MapConfig,
 	now: () -> number,
@@ -21,7 +23,8 @@ type Fields = {
 	toolIndex: number,
 	toolLevels: { width: number, payout: number, amount: number },
 	helpers: { [string]: Types.HelperState },
-	lastDone: { [number]: number }, -- key -> time of the last accepted carpet (or join)
+	-- key -> the player's dirty carpet: "carrying" it from the mountain, or "placed" at the station (placedAt)
+	players: { [number]: { carpet: CarpetState?, placedAt: number } },
 	playerCount: number,
 }
 export type RunState = typeof(setmetatable({} :: Fields, RunState))
@@ -41,7 +44,7 @@ function RunState.new(map: Types.MapConfig, now: () -> number): RunState
 		toolIndex = 1,
 		toolLevels = { width = 0, payout = 0, amount = 0 },
 		helpers = helpers,
-		lastDone = {},
+		players = {},
 		playerCount = 0,
 	}, RunState)
 end
@@ -56,17 +59,53 @@ local function findHelper(map: Types.MapConfig, id: string): Types.HelperDef?
 end
 
 function RunState.addPlayer(self: RunState, key: number)
-	if self.lastDone[key] == nil then
+	if self.players[key] == nil then
 		self.playerCount += 1
+		self.players[key] = { carpet = nil, placedAt = 0 }
 	end
-	self.lastDone[key] = self.now() -- the first carpet also needs minWipeSeconds
 end
 
 function RunState.removePlayer(self: RunState, key: number)
-	if self.lastDone[key] ~= nil then
+	if self.players[key] ~= nil then
 		self.playerCount -= 1
-		self.lastDone[key] = nil
+		self.players[key] = nil
 	end
+end
+
+function RunState.carpetState(self: RunState, key: number): CarpetState?
+	local p = self.players[key]
+	return p and p.carpet
+end
+
+-- one carpet at a time: only with empty hands and no carpet at the station (distance is checked by the caller)
+function RunState.pickUpCarpet(self: RunState, key: number): boolean
+	local p = self.players[key]
+	if not p or p.carpet ~= nil or self.finishTime ~= nil then
+		return false
+	end
+	p.carpet = "carrying"
+	return true
+end
+
+-- the carried roll goes onto the station; minWipeSeconds count from here
+function RunState.placeCarpet(self: RunState, key: number): boolean
+	local p = self.players[key]
+	if not p or p.carpet ~= "carrying" then
+		return false
+	end
+	p.carpet = "placed"
+	p.placedAt = self.now()
+	return true
+end
+
+-- death or reset while carrying: the roll is lost (a placed carpet stays)
+function RunState.dropCarpet(self: RunState, key: number): boolean
+	local p = self.players[key]
+	if not p or p.carpet ~= "carrying" then
+		return false
+	end
+	p.carpet = nil
+	return true
 end
 
 function RunState.isFinished(self: RunState): boolean
@@ -99,19 +138,22 @@ local function validStars(stars: any): boolean
 	return type(stars) == "number" and stars >= 1 and stars <= 3 and stars % 1 == 0
 end
 
--- returns (accepted, money paid, carpets added); stars only scale the money
+-- returns (accepted, money paid, carpets added); stars only scale the money.
+-- Needs a placed carpet; any attempt uses it up (the client rolls it away either way), so a rejected
+-- call never leaves the player unable to fetch the next one.
 function RunState.completeCarpet(self: RunState, key: number, stars: any): (boolean, number, number)
-	local last = self.lastDone[key]
-	local time = self.now()
+	local p = self.players[key]
+	if not p or p.carpet ~= "placed" then
+		return false, 0, 0
+	end
+	p.carpet = nil
 	if
 		not validStars(stars)
 		or self.finishTime ~= nil
-		or last == nil
-		or time - last < Economy.minWipeSeconds(brushRadius(self))
+		or self.now() - p.placedAt < Economy.minWipeSeconds(brushRadius(self))
 	then
 		return false, 0, 0
 	end
-	self.lastDone[key] = time
 	local money, carpets = Economy.carpetReward(self.map.tools[self.toolIndex], self.toolLevels, self.map, MONEY_MULT)
 	local mult = Economy.groupMultiplier(self.playerCount)
 	money *= mult * Economy.starMultiplier(stars)

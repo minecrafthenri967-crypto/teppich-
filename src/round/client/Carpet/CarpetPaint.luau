@@ -17,7 +17,9 @@ CarpetPaint.__index = CarpetPaint
 local CFG = Global.carpet
 local BACKING = { 74, 62, 52 } -- underside and pile edge (CarpetMesh samples the 8x8 corner block)
 local BACKING_BLOCK = 8
-local FOAM_GRIMY = { 150, 128, 104 } -- foam tint when it holds only grime
+local FOAM_GRIMY = { 90, 61, 36 } -- foam tint when it holds only grime (brown-grey)
+local GRIME_TINT = 2.2 -- a third of grime in the foam already looks fully dirty
+local WORKED_THIN = 0.6 -- where the machine passed, the foam is spread this much thinner: the pattern shows through
 local TILE_CELLS = 4
 
 type Mesh = {
@@ -40,6 +42,7 @@ export type CarpetPaint = typeof(setmetatable(
 		dirt: buffer,
 		foam: buffer,
 		swirlBuf: buffer, -- u8 per pixel, 0..255 ring strength
+		workedBuf: buffer, -- u8 per pixel, 255 where the floor machine passed (thin swirled foam)
 		crust: buffer, -- u8 per pixel, 0 flat dirt film .. 255 raised lump
 		mesh: Mesh?,
 		nearest: { number }, -- cell -> itself, or the nearest inside cell for cells outside the shape
@@ -102,6 +105,7 @@ function CarpetPaint.new(sim: CarpetSim.CarpetSim, cleanImageId: string, dirtIma
 		img = nil,
 		clean = buffer.create(0), dirt = buffer.create(0), foam = buffer.create(0),
 		swirlBuf = buffer.create(w * h),
+		workedBuf = buffer.create(w * h),
 		crust = buffer.create(0),
 		mesh = nil,
 		nearest = {},
@@ -276,7 +280,7 @@ function CarpetPaint.swirl(self: CarpetPaint, u: number, v: number, radiusCells:
 		coverLut[k + 1] = smoothstep(radius, radius * 0.8, d) -- the newest stamp lies on top, soft rim
 	end
 	local r2 = radius * radius
-	local swirlBuf = self.swirlBuf
+	local swirlBuf, workedBuf = self.swirlBuf, self.workedBuf
 	for y = y0, y1 do
 		local dy = y + 0.5 - cy
 		for x = x0, x1 do
@@ -286,6 +290,7 @@ function CarpetPaint.swirl(self: CarpetPaint, u: number, v: number, radiusCells:
 				local k = math.sqrt(d2) * 4 // 1 + 1
 				local old = buffer.readu8(swirlBuf, y * w + x)
 				buffer.writeu8(swirlBuf, y * w + x, (old + (ringLut[k] - old) * coverLut[k] + 0.5) // 1)
+				buffer.writeu8(workedBuf, y * w + x, math.max(buffer.readu8(workedBuf, y * w + x), coverLut[k] * 255 // 1))
 			end
 		end
 	end
@@ -361,9 +366,10 @@ function CarpetPaint._render(self: CarpetPaint, px0: number, py0: number, px1: n
 			local i = y * sw + x
 			local dirt, hard, wet, foam, grime = sim:cell(nearest[i])
 			local d = math.clamp(dirt, 0, 1)
-			cA[i + 1] = d * d * (3 - 2 * d)
+			local loose = buffer.readf32(sim.crust, nearest[i] * 4)
+			cA[i + 1] = d * (0.7 + 0.3 * loose)
 			cG[i + 1] = 1 - 0.3 * wet -- wet carpet is darker
-			cK[i + 1] = (1 - 0.5 * wet) * (1 - 0.25 * hard) -- wet and crusty dirt even more (the glint is added per pixel)
+			cK[i + 1] = 0.48 * (1 - 0.45 * wet) * (1 - 0.2 * hard) -- wet and crusty dirt even more (the glint is added per pixel)
 			cW[i + 1] = wet
 			cFA[i + 1] = math.min(foam, 1)
 			cFT[i + 1] = if foam + grime > 0 then grime / (foam + grime) else 0
@@ -373,7 +379,7 @@ function CarpetPaint._render(self: CarpetPaint, px0: number, py0: number, px1: n
 	-- 2) pixels: per pixel row the cell values are blended vertically once, then horizontally per pixel
 	local rw, rh = px1 - px0 + 1, py1 - py0 + 1
 	local out = buffer.create(rw * rh * 4)
-	local clean, dirtTex, foamTex, swirlBuf, crust = self.clean, self.dirt, self.foam, self.swirlBuf, self.crust
+	local clean, dirtTex, foamTex, swirlBuf, crust, workedBuf = self.clean, self.dirt, self.foam, self.swirlBuf, self.crust, self.workedBuf
 	local gr, gg, gb = FOAM_GRIMY[1] / 255, FOAM_GRIMY[2] / 255, FOAM_GRIMY[3] / 255
 	local vA, vCK, vDK, vFA, vFT, vW = {}, {}, {}, {}, {}, {}
 	local o = 0
@@ -397,7 +403,7 @@ function CarpetPaint._render(self: CarpetPaint, px0: number, py0: number, px1: n
 			local x = colCell[px + 1]
 			local x1 = x + 1
 			-- dirt opacity: a thin film lets the pattern show through, thick lumps cover it
-			local mixD = (vA[x] + (vA[x1] - vA[x]) * fx) * (0.45 + 0.5 * buffer.readu8(crust, q) / 255)
+			local mixD = (vA[x] + (vA[x1] - vA[x]) * fx) * (0.96 + 0.04 * buffer.readu8(crust, q) / 255)
 			local ck = vCK[x] + (vCK[x1] - vCK[x]) * fx
 			local ring = buffer.readu8(swirlBuf, q) / 255
 			local dk = (vDK[x] + (vDK[x1] - vDK[x]) * fx) * (1 - 0.12 * ring)
@@ -411,19 +417,24 @@ function CarpetPaint._render(self: CarpetPaint, px0: number, py0: number, px1: n
 				local cl = buffer.readu8(clean, p) + buffer.readu8(clean, p + 1) + buffer.readu8(clean, p + 2)
 				local dl = buffer.readu8(dirtTex, p) + buffer.readu8(dirtTex, p + 1) + buffer.readu8(dirtTex, p + 2)
 				local lum = (cl + (dl - cl) * mixD) / 3
-				local glint = wet * (6 + 0.55 * math.max(0, lum - 70))
+				local glint = wet * (3 + 0.12 * math.max(0, lum - 110))
 				r += glint
 				g += glint
 				b += glint * 1.08
 			end
+			local worked = buffer.readu8(workedBuf, q) / 255
 			local foamA = vFA[x] + (vFA[x1] - vFA[x]) * fx
 			if foamA > 0.002 then
-				local alpha = foamA * buffer.readu8(foamTex, p + 3) / 255
-				local grimy = vFT[x] + (vFT[x1] - vFT[x]) * fx
-				local shade = 1 - 0.3 * ring
-				r += (buffer.readu8(foamTex, p) * (1 + (gr - 1) * grimy) * shade - r) * alpha
-				g += (buffer.readu8(foamTex, p + 1) * (1 + (gg - 1) * grimy) * shade - g) * alpha
-				b += (buffer.readu8(foamTex, p + 2) * (1 + (gb - 1) * grimy) * shade - b) * alpha
+				local grain = buffer.readu8(foamTex, p + 3) / 255
+				local streak = 0.66 + 0.22 * grain + 0.12 * ring
+				local alpha = foamA * (0.85 + (streak - 0.85) * worked)
+				local grimy = math.min(1, GRIME_TINT * (vFT[x] + (vFT[x1] - vFT[x]) * fx))
+				local shade = 0.94 + 0.06 * ring
+				local milk = worked * (0.84 + 0.08 * grain + 0.08 * ring)
+				local soapR, soapG, soapB = 42 + 203 * milk, 212 + 34 * milk, 24 + 214 * milk
+				r += ((soapR + (gr * 255 - soapR) * grimy * 0.26) * shade - r) * alpha
+				g += ((soapG + (gg * 255 - soapG) * grimy * 0.26) * shade - g) * alpha
+				b += ((soapB + (gb * 255 - soapB) * grimy * 0.26) * shade - b) * alpha
 			end
 			buffer.writeu32(out, o, math.min(r // 1, 255) + math.min(g // 1, 255) * 256 + math.min(b // 1, 255) * 65536 + 4278190080)
 			o += 4
@@ -473,9 +484,9 @@ function CarpetPaint._flushTiles(self: CarpetPaint, x0: number, y0: number, x1: 
 				local dirtLook = smoothstep(0, 1, dirt)
 				local foamLook = math.min(foam, 1)
 				local k = 1 - 0.35 * wet
-				local dirtColor = Color3.fromRGB(52 * k, 40 * k, 30 * k)
+				local dirtColor = Color3.fromRGB(79 * k, 51 * k, 30 * k)
 				local share = if foam + grime > 0 then grime / (foam + grime) else 0
-				local foamColor = Color3.fromRGB(245, 245, 242):Lerp(Color3.fromRGB(FOAM_GRIMY[1], FOAM_GRIMY[2], FOAM_GRIMY[3]), share)
+				local foamColor = Color3.fromRGB(42, 212, 24):Lerp(Color3.fromRGB(FOAM_GRIMY[1], FOAM_GRIMY[2], FOAM_GRIMY[3]), share)
 				tile.BackgroundColor3 = dirtColor:Lerp(foamColor, foamLook)
 				tile.BackgroundTransparency = 1 - math.max(dirtLook, foamLook)
 			end
@@ -486,6 +497,7 @@ end
 -- After sim:reset(): clears the swirl rings and redraws everything.
 function CarpetPaint.reset(self: CarpetPaint)
 	buffer.fill(self.swirlBuf, 0, 0)
+	buffer.fill(self.workedBuf, 0, 0)
 	self.lastSwirl = nil
 	self:_pending(0, 0, self.w - 1, self.h - 1)
 	self.fullPending = true

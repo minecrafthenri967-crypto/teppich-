@@ -54,25 +54,32 @@ return {
 		rollUp = "rbxassetid://103114768702334", -- roll-up + coins
 	},
 	-- physics prototype (spec 10f). Radii and widths count in sim cells (simW per carpet width).
-	carpet = { width = 12, depth = 9, thickness = 0.12, simW = 128, simH = 96, imageW = 512, imageH = 384, meshCols = 97, meshRows = 73, crustMax = 0.1,
+	carpet = { width = 12, depth = 9, thickness = 0.12, simW = 128, simH = 96, imageW = 512, imageH = 384, meshCols = 97, meshRows = 73, crustMax = 0.22,
 		paintBudget = 12000 }, -- crustMax: studs the thickest dirt crust stands up; paintBudget: pixels CarpetPaint redraws per frame at most (~3 ms measured in Studio)
+	-- dirty carpets come from the carpet mountain: pick up at its foot, carry under the arm, unroll at the station.
+	-- pickupRange/placeRange: horizontal studs from the mountain foot / the carpet rectangle; rateLimit: E events per second
+	carry = { pickupRange = 14, placeRange = 6, walkSpeedMult = 0.85, rollLength = 3.2, rollDiameter = 1.1, rateLimit = 3 },
 	work = { reach = 13, equipDistance = 6 }, -- reach > depth (9): every cell is reachable from any carpet edge
 	-- radius = the fan the jet visibly covers (StepFx draws the spray cone with the same radius)
 	-- rinse: how fast the jet erodes loose clumps (crust); dirtRinse: embedded dirt per second, floor 0.7 (the hose never cleans)
-	hose = { radius = 12, wetRate = 15, rinse = 0.15, dirtRinse = 0.3, spread = 0.25 },
-	shampoo = { radius = 9, foamRate = 18, wetRate = 8 }, -- wetRate: the soapy water wets too, so hose gaps are taken along
-	brush = { power = 14, whip = 0.8, hardSlow = 0.8, bareFoam = 0.25, cellsPerToolRadius = 0.75 }, -- bareFoam: wet but unfoamed carpet scrubs at this share; -- radius = bought tool's brushRadius * cellsPerToolRadius; hardSlow: a 0.9 crust loosens (1 - 0.8 * 0.9) = 0.28x (plan said 0.7, which cannot reach its own "3x slower" test)
-	squeegee = { halfWidth = 10, strip = 0.35, hardStrip = 0.5 }, -- hardStrip: a 0.9 crust strips at (1 - 0.5 * 0.9) = 0.55x, so what the brush left is taken along in a few passes
+	hose = { radius = 5.5, wetRate = 23, rinse = 0.72, dirtRinse = 0.3, spread = 0.25 },
+	shampoo = { radius = 11, foamRate = 23, wetRate = 10 }, -- wetRate: the soapy water wets too, so hose gaps are taken along
+	-- the floor machine: radius = baseCells + cellsPerToolRadius * the bought tool's brushRadius (toothbrush 14 cells =
+	-- 1.3 studs, carpetCleaner 26 = 2.4 studs); edge: share of the radius that cleans at full strength (the rest is a soft rim);
+	-- bareFoam: wet unfoamed carpet still scrubs; hardSlow reduces resistance of hard crust.
+	-- Stronger scrubbing makes overlapping passes more forgiving.
+	brush = { power = 13, whip = 0.8, hardSlow = 0.65, bareFoam = 0.4, edge = 0.85, baseCells = 12, cellsPerToolRadius = 0.25, loadFull = 40 }, -- loadFull: dirt/s at full machine load (feel)
+	squeegee = { halfWidth = 13, strip = 0.48, hardStrip = 0.35 }, -- halfWidth 13 cells matches the 2.4-stud blade.
 	levels = { scrubbed = 0.25, clean = 0.12 }, -- dirt at or below: scrubbed / clean
 	steps = {
-		{ id = "hose", metric = "wet", doneAt = 0.85 },
-		{ id = "shampoo", metric = "foam", doneAt = 0.85 },
-		{ id = "brush", metric = "scrubbed", doneAt = 0.8 },
+		{ id = "hose", metric = "wet", doneAt = 0.8 },
+		{ id = "shampoo", metric = "foam", doneAt = 0.8 },
+		{ id = "brush", metric = "scrubbed", doneAt = 0.88 }, -- Leave a small margin for missed spots before the final pass.
 		{ id = "squeegee", metric = "clean" }, -- final: stars/roll-up from rollUpAt/autoRollAt/starThresholds
 	},
 	-- 3D props: pooled foam blobs, the squeegee wave, loose dirt clumps the water jet blasts off.
 	-- waveHeight / pileSize: studs per sqrt(collected foam volume)
-	props = { foamMax = 150, clumps = 36, clumpFadeAfter = 2, waveHeight = 0.014, waveMax = 1.1, pileSize = 0.025, drainSpeed = 7 },
+	props = { foamMax = 150, clumps = 0, clumpFadeAfter = 2, waveHeight = 0.014, waveMax = 1.1, pileSize = 0.025, drainSpeed = 7 },
 	debugForceFlatCarpet = false, -- forces the flat-part + tile fallback of CarpetMesh/CarpetPaint
 	prototypeCarpetSeconds = 20, -- shortcut: prototype, retune with the economy after the play-test
 }

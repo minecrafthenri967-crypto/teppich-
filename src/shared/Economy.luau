@@ -17,6 +17,11 @@ function Economy.brushRadius(tool: Types.ToolDef, widthLevel: number, def: Types
 	return tool.brushRadius * (1 + def.step * widthLevel)
 end
 
+-- radius of the floor machine in sim cells for a (width-upgraded) brushRadius: bigger tools, bigger discs
+function Economy.machineCells(brushRadius: number): number
+	return Global.brush.baseCells + Global.brush.cellsPerToolRadius * brushRadius
+end
+
 -- one carpet by hand (all 4 physical steps plus the rituals)
 -- shortcut: prototype, retune with the economy after the play-test (the scrub radius is ignored until then)
 function Economy.expectedCarpetSeconds(_scrubRadius: number): number

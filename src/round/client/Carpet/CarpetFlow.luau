@@ -1,6 +1,6 @@
 --!strict
 -- CarpetFlow: the whole carpet loop of the physics prototype (spec 10f), one carpet per player station:
--- unroll -> hose -> shampoo -> brush -> squeegee -> roll up (CarpetDone(stars)) -> next carpet.
+-- unroll -> hose -> shampoo -> brush -> squeegee -> roll up (CarpetDone(stars)) -> fetch the next dirty carpet from the carpet mountain (E) and carry it back.
 -- The player walks freely; near the carpet the step's tool is in hand and holding the button (or a touch
 -- that is not on the UI) works where the pointer hits. CarpetSim holds the material, CarpetMesh/CarpetPaint
 -- show it, FoamProps the 3D foam/wave/clumps, ToolRig the tool, StepFx/StepHud/Rituals the rest.
@@ -18,6 +18,7 @@ local Format = require(Shared.Format)
 local Texts = require(Shared.Texts)
 local Economy = require(Shared.Economy)
 local CarpetSim = require(Shared.CarpetSim)
+local CarpetCarry = require(Shared.CarpetCarry)
 local CarpetMesh = require(script.Parent.CarpetMesh)
 local CarpetPaint = require(script.Parent.CarpetPaint)
 local FoamProps = require(script.Parent.FoamProps)
@@ -33,6 +34,7 @@ local CarpetFlow = {}
 local CFG = Global.carpet
 local CELL = CFG.width / CFG.simW -- studs per sim cell
 local PROGRESS_EVERY = 0.1 -- seconds between share() checks
+
 
 local function findStation(player: Player): Instance
 	local stations = workspace:WaitForChild("Hall"):WaitForChild("Stations")
@@ -56,6 +58,7 @@ function CarpetFlow.start()
 	local sim = CarpetSim.new(CFG.simW, CFG.simH, seed)
 	local mesh = CarpetMesh.new(anchor, seed)
 	mesh:setRoll(0)
+	mesh:part().LocalTransparencyModifier = 1 -- the station starts empty: carpets come from the mountain
 	local paint = CarpetPaint.new(sim, Global.images.carpetClean, Global.images.dirtCrust, Global.images.foam)
 	paint:attach(mesh)
 	paint:flush(true)
@@ -71,11 +74,37 @@ function CarpetFlow.start()
 	local hud = StepHud.new(gui)
 	local done = Net.get("CarpetDone")
 
-	-- First person at the station (reference video): the camera is locked, the work point is where the
+	-- First person throughout the game: the camera is locked, the work point is where the
 	-- screen centre looks, Alt frees the cursor for UI, E rolls up. New bindings use the Input Action System.
 	local fpActive = false
 	local cursorFree = false
-	local savedMinZoom = player.CameraMinZoomDistance
+	local aimGui = Instance.new("ScreenGui")
+	aimGui.Name = "AimDot"
+	aimGui.ResetOnSpawn = false
+	aimGui.IgnoreGuiInset = true
+	aimGui.Parent = player:WaitForChild("PlayerGui")
+	local dot = Instance.new("Frame")
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromOffset(4, 4)
+	dot.BackgroundColor3 = Color3.new(1, 1, 1)
+	dot.BorderSizePixel = 0
+	dot.Parent = aimGui
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = dot
+	local outline = Instance.new("UIStroke")
+	outline.Thickness = 1
+	outline.Transparency = 0.35
+	outline.Parent = dot
+	local cursorRelease = Instance.new("TextButton")
+cursorRelease.Name = "CursorRelease"
+cursorRelease.BackgroundTransparency = 1
+cursorRelease.Text = ""
+cursorRelease.Size = UDim2.fromOffset(1, 1)
+cursorRelease.Modal = true
+cursorRelease.Visible = false
+cursorRelease.Parent = gui
 	local cursorHint = Style.label(gui, Texts.carpet_cursorLocked, UDim2.new(1, -14, 1, -10), UDim2.fromOffset(240, 22), 18)
 	cursorHint.AnchorPoint = Vector2.new(1, 1)
 	cursorHint.TextXAlignment = Enum.TextXAlignment.Right
@@ -99,20 +128,39 @@ function CarpetFlow.start()
 		return action
 	end
 	local freeCursorAction = inputAction("FreeCursor", { Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt })
-	local rollUpAction = inputAction("RollUp", { Enum.KeyCode.E, Enum.KeyCode.ButtonX }, hud.rollUp)
+	-- Carrying: the station's carpet comes from the carpet mountain. The server owns the state
+	-- (player attribute CarpetState) and the roll under the arm; the client shows prompt and status.
+	local CARRY = Global.carry
+	local pickupEvent = Net.get("CarpetPickup")
+	local placedEvent = Net.get("CarpetPlaced")
+	local carryPrompt = Style.button(gui, "", UDim2.new(0.5, 0, 0.62, 0), UDim2.fromOffset(240, 50), 24)
+	carryPrompt.Name = "CarryPrompt"
+	carryPrompt.AnchorPoint = Vector2.new(0.5, 0.5)
+	carryPrompt.Visible = false
+	local carryCaption = carryPrompt:WaitForChild("Caption") :: TextLabel
+	local carryStatus = Style.label(gui, "", UDim2.new(0.5, 0, 1, -24), UDim2.new(1, -32, 0, 30), 24)
+	carryStatus.Name = "CarryStatus"
+	carryStatus.AnchorPoint = Vector2.new(0.5, 1)
+	-- one E for everything at the carpet: pick up at the mountain, unroll at the station, roll up when clean
+	local interactAction = inputAction("Interact", { Enum.KeyCode.E, Enum.KeyCode.ButtonX }, hud.rollUp)
+	local promptBinding = Instance.new("InputBinding")
+	promptBinding.UIButton = carryPrompt
+	promptBinding.Parent = interactAction
 	controls.Parent = game:GetService("ReplicatedStorage")
 
 	local origin = mesh.origin
 	local topY = mesh:worldAt(0.5, 0.5).Y
 	local stepIndex = 1
-	local phase: "rolled" | "unrolling" | "working" | "rolling" = "rolled"
+	local phase: "empty" | "unrolling" | "working" | "rolling" = "empty"
 	local holding: InputObject? = nil
 	local equippedKey = ""
 	local hudShown = false
 	local carryVolume, carryGrime = 0, 0 -- squeegee wave
 	local lastUV: Vector2? = nil -- squeegee lip on the carpet last frame
 	local lastOnCarpet: Vector3? = nil
-	local lastRipple = 0
+	local brushLoad = 0 -- smoothed 0..1: how much dirt the machine is loosening (spin, wobble, sound, splatter)
+	local lastPop = 0
+	local pourTime = 0
 	local progressAt = 0
 	local stars = 0
 	local bestClean = 0
@@ -126,7 +174,7 @@ function CarpetFlow.start()
 		return Global.steps[stepIndex]
 	end
 	local function machineCells(): number
-		return (if snapshot then snapshot.brushRadius else 8) * Global.brush.cellsPerToolRadius
+		return Economy.machineCells(if snapshot then snapshot.brushRadius else 8)
 	end
 	local function root(): BasePart?
 		local character = player.Character
@@ -139,43 +187,40 @@ function CarpetFlow.start()
 	local function carpetDistance(): number
 		local r = root()
 		if not r then return math.huge end
-		local p = origin:PointToObjectSpace(r.Position)
-		if p.Y < -2 or p.Y > 8 then return math.huge end
-		local dx = math.max(0, math.abs(p.X) - CFG.width / 2)
-		local dz = math.max(0, math.abs(p.Z) - CFG.depth / 2)
-		return math.sqrt(dx * dx + dz * dz)
+		return CarpetCarry.rectDistance(origin, CFG.width, CFG.depth, r.Position)
+	end
+	-- horizontal distance from the foot of the carpet mountain (the server publishes the point)
+	local function mountainDistance(): number
+		local r = root()
+		local point = workspace:GetAttribute("CarpetPickupPoint")
+		if not r or typeof(point) ~= "Vector3" then return math.huge end
+		return CarpetCarry.rectDistance(CFrame.new(point), 0, 0, r.Position)
 	end
 	local function setBodyHidden(hidden: boolean)
 		local character = player.Character
 		if not character then return end
 		for _, d in character:GetDescendants() do
-			if d:IsA("BasePart") or d:IsA("Decal") then d.LocalTransparencyModifier = if hidden then 1 else 0 end
+			-- the carried roll stays visible: in first person its front end peeks into the bottom of the view
+			if d:IsA("BasePart") or d:IsA("Decal") then
+				local roll = d.Name == "CarriedCarpet" or (d.Parent ~= nil and d.Parent.Name == "CarriedCarpet")
+				d.LocalTransparencyModifier = if hidden and not roll then 1 else 0
+			end
 		end
 	end
-	local function setFirstPerson(on: boolean)
-		if fpActive == on then return end
-		fpActive = on
-		cursorFree = false
-		if on then
-			savedMinZoom = player.CameraMinZoomDistance
-			player.CameraMode = Enum.CameraMode.LockFirstPerson
-			return
-		end
-		player.CameraMode = Enum.CameraMode.Classic
-		UIS.MouseBehavior = Enum.MouseBehavior.Default
-		UIS.MouseIconEnabled = true
-		cursorHint.Visible = false
-		setBodyHidden(false)
-		-- zoom back out of first person, then give the player the normal zoom range again
-		player.CameraMinZoomDistance = math.max(savedMinZoom, 10)
-		task.delay(0.2, function() player.CameraMinZoomDistance = savedMinZoom end)
-	end
-	freeCursorAction.Pressed:Connect(function()
-		if not fpActive then return end
-		cursorFree = not cursorFree
-		cursorHint.Text = if cursorFree then Texts.carpet_cursorFree else Texts.carpet_cursorLocked
-	end)
-	-- the visible surface height at a point: crust on the carpet, the floor next to it
+	local function setFirstPerson()
+        fpActive = true
+        player.CameraMode = Enum.CameraMode.LockFirstPerson
+    end
+	local function releaseCursor(free: boolean)
+        cursorFree = free
+        cursorRelease.Visible = free
+		dot.Visible = not free
+        cursorHint.Text = if free then Texts.carpet_cursorFree else Texts.carpet_cursorLocked
+    end
+    freeCursorAction.Pressed:Connect(function() releaseCursor(true) end)
+    freeCursorAction.Released:Connect(function() releaseCursor(false) end)
+    UIS.WindowFocusReleased:Connect(function() releaseCursor(false) end)
+    -- the visible surface height at a point: crust on the carpet, the floor next to it
 	local function surfaceY(p: Vector3): number
 		local uv = mesh:uvAt(p)
 		if not uv then return origin.Position.Y end
@@ -228,6 +273,7 @@ function CarpetFlow.start()
 		end
 	end
 
+	local tryUnroll: () -> ()
 	local function finish()
 		if phase ~= "working" then return end
 		phase = "rolling"
@@ -252,17 +298,51 @@ function CarpetFlow.start()
 			hud:setStep(1)
 			hud:setCoverage(0)
 			hud:setStars(0)
-			task.wait(0.35)
+			phase = "empty" -- the next dirty carpet has to be fetched from the mountain
+			tryUnroll()
+		end)
+	end
+	-- the server accepted the placement: the carried roll becomes the station's carpet
+	tryUnroll = function()
+		if phase ~= "empty" or player:GetAttribute("CarpetState") ~= "placed" then return end
+		phase = "unrolling"
+		task.spawn(function()
 			Rituals.unroll(mesh, Global.ritualSeconds / 2)
 			props:spawnClumps(mesh, sim)
+			started = os.clock()
 			phase = "working"
 		end)
 	end
+	player:GetAttributeChangedSignal("CarpetState"):Connect(tryUnroll)
 	local function tryRollUp()
 		if stepIndex == #Global.steps and sim:share("clean") >= Global.rollUpAt then finish() end
 	end
+	-- what E does right now (nil: nothing), and the prompt text for it
+	local function interaction(): ("pickup" | "place" | "rollUp")?
+		if phase == "working" then return "rollUp" end
+		if phase ~= "empty" then return nil end
+		local carpet = player:GetAttribute("CarpetState")
+		if carpet == "carrying" and carpetDistance() <= CARRY.placeRange then return "place" end
+		if carpet == nil and mountainDistance() <= CARRY.pickupRange then return "pickup" end
+		return nil
+	end
+	local lastInteract = 0
+	local function interact()
+		-- the prompt button fires through its InputBinding and Activated; one press is one action
+		if os.clock() - lastInteract < 0.25 then return end
+		lastInteract = os.clock()
+		local action = interaction()
+		if action == "rollUp" then
+			tryRollUp()
+		elseif action == "place" then
+			placedEvent:FireServer()
+		elseif action == "pickup" then
+			pickupEvent:FireServer()
+		end
+	end
 	hud.rollUp.Activated:Connect(tryRollUp) -- with the cursor freed (Alt)
-	rollUpAction.Pressed:Connect(tryRollUp) -- E / gamepad X while aiming
+	carryPrompt.Activated:Connect(interact)
+	interactAction.Pressed:Connect(interact) -- E / gamepad X / the prompt or roll-up button on touch
 
 	local function progress(now: number)
 		local current = step()
@@ -274,6 +354,7 @@ function CarpetFlow.start()
 				fx:stepDone(current.id, mesh:part())
 				stepIndex += 1
 				hud:setStep(stepIndex)
+				pourTime = 0
 				lastUV, lastOnCarpet = nil, nil
 				mesh:dent(nil)
 				if holding then fx:press(step().id) end
@@ -282,6 +363,10 @@ function CarpetFlow.start()
 		end
 		local clean = sim:share("clean")
 		hud:setCoverage(clean)
+		if clean >= Global.rollUpAt and bestClean < Global.rollUpAt then
+			sim:flattenCrust()
+			paint:flush()
+		end
 		if clean > bestClean + 1e-4 then
 			bestClean = clean
 			lastProgress = now
@@ -344,27 +429,37 @@ function CarpetFlow.start()
 			local n = math.clamp(math.ceil(((to - from) * Vector2.new(sim.w, sim.h)).Magnitude / (0.5 * radiusCells)), 1, 24)
 			for k = 1, n do
 				local p = from:Lerp(to, k / n)
-				effect(p.X, p.Y, dt / n)
+				-- Keep fast hose sweeps effective without increasing stationary pressure.
+				local exposure = if current.id == "hose" then math.min(dt, math.max(dt / n, 1 / 180)) else dt / n
+				effect(p.X, p.Y, exposure)
 			end
 		end
-		if current.id == "hose" or current.id == "shampoo" then
+		if current.id == "shampoo" then
+			if not uv then lastUV = nil return end
+			pourTime = math.min(0.65, pourTime + dt)
+			along(Global.shampoo.radius, function(u, v, t) sim:pourSoap(u, v, t) end)
+			return
+		end
+		if current.id == "hose" then
 			-- the spray covers exactly the sim's effect disc; it also hits the floor, but only the carpet gets wet
-			local radiusCells = if current.id == "hose" then Global.hose.radius else Global.shampoo.radius
+			local hoseRadius = Global.hose.radius * (if snapshot then snapshot.brushRadius / 8 else 1)
+			local radiusCells = hoseRadius
 			fx:stroke(current.id, head, rig:nozzle(), radiusCells * CELL)
 			if not uv then
 				lastUV = nil
 				return
 			end
 			if current.id == "hose" then
-				along(Global.hose.radius, function(u, v, t) sim:hose(u, v, t) end)
-				if now - lastRipple > 0.12 then
-					lastRipple = now
-					mesh:ripple(uv.X, uv.Y)
+				local removed = 0
+				local localFlow = origin:VectorToObjectSpace(away)
+				local flow = Vector2.new(localFlow.X, localFlow.Z)
+				along(hoseRadius, function(u, v, t) removed += sim:hose(u, v, t, hoseRadius, flow) end)
+				if removed > 0.001 and now - lastPop > 0.06 then
+					lastPop = now
+					fx:mud(head, away)
 				end
-				props:blast(head, away, Global.hose.radius * CELL + 0.25, 14)
-			else
-				along(Global.shampoo.radius, function(u, v, t) sim:shampoo(u, v, t) end)
-				props:spawnAt(head, Global.shampoo.radius * CELL * 0.9)
+				props:blast(head, away, hoseRadius * CELL + 0.25, 14)
+
 			end
 			return
 		end
@@ -377,42 +472,52 @@ function CarpetFlow.start()
 		end
 		local cells = machineCells()
 		local radius = cells * CELL
-		along(cells, function(u, v, t) sim:brush(u, v, cells, t) end)
-		mesh:dent(uv.X, uv.Y, radius, 0.05)
+		local loosened, pops = 0, 0
+		along(cells, function(u, v, t)
+			local l, p = sim:brush(u, v, cells, t)
+			loosened += l
+			pops += p
+		end)
+		-- load: dirt loosened per second against brush.loadFull (spin, wobble, sound pitch, splatter)
+		local target = math.clamp(loosened / math.max(dt, 1e-3) / Global.brush.loadFull, 0, 1)
+		brushLoad += (target - brushLoad) * (1 - math.exp(-dt * 8))
+		rig:setLoad(brushLoad)
+		if pops > 0 and now - lastPop > 0.12 then -- a crust spot broke loose
+			lastPop = now
+			fx:pop(head)
+		end
+		mesh:dent(uv.X, uv.Y, radius, 0.05 + 0.04 * brushLoad)
 		paint:swirl(uv.X, uv.Y, cells)
-		local i = math.clamp(math.floor(uv.Y * sim.h), 0, sim.h - 1) * sim.w + math.clamp(math.floor(uv.X * sim.w), 0, sim.w - 1)
-		local _, _, _, foam, grime = sim:cell(i)
-		props:grow(head, radius, dt * 0.5, if foam + grime > 0 then 2 * grime / (foam + grime) else 0)
 		props:blast(head, away, radius, 6)
-		fx:stroke("brush", head, nil)
+		fx:stroke("brush", head, nil, radius, brushLoad)
 	end
 
 	local function frame(dt: number)
 		local now = os.clock()
 		local distance = carpetDistance()
 		local near = distance <= Global.work.equipDistance
-		-- first person while at the station; leaving needs a little extra distance so it does not flicker
-		setFirstPerson(distance <= Global.work.equipDistance + (if fpActive then 1.5 else 0))
+		-- First person throughout the hall, including away from the carpet.
+		setFirstPerson()
 		if fpActive then
 			setBodyHidden(true) -- every frame: the default camera scripts write it too
 			UIS.MouseBehavior = if cursorFree then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
 			UIS.MouseIconEnabled = cursorFree
 			cursorHint.Visible = UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 		end
-		local showHud = near and phase ~= "rolled"
+		local showHud = near and phase ~= "empty"
 		if showHud ~= hudShown then
 			hudShown = showHud
 			hud:setVisible(showHud)
 		end
-		if phase == "rolled" and near then
-			phase = "unrolling"
-			task.spawn(function()
-				Rituals.unroll(mesh, Global.ritualSeconds / 2)
-				props:spawnClumps(mesh, sim)
-				started = os.clock()
-				phase = "working"
-			end)
+		local carpet = player:GetAttribute("CarpetState")
+		local action = interaction()
+		carryPrompt.Visible = action == "pickup" or action == "place"
+		if carryPrompt.Visible then
+			carryCaption.Text = if action == "pickup" then Texts.carry_pickup else Texts.carry_place
 		end
+		carryStatus.Text = if carpet == "carrying" then Texts.carry_carrying
+			elseif carpet == nil and phase == "empty" then Texts.carry_fetch
+			else ""
 		local state = snapshot
 		if phase == "working" and near and state and not state.finished then
 			local current = step()
@@ -425,7 +530,7 @@ function CarpetFlow.start()
 			end
 			local working = holding ~= nil
 			local camera = workspace.CurrentCamera
-			rig:aim(pointer(), surfaceY, working, dt, if fpActive and camera then camera.CFrame else nil)
+			rig:aim(pointer(), surfaceY, working, dt, if fpActive and camera then camera.CFrame else nil, pourTime / 0.65)
 			local head = rig:headPosition()
 			if working and head then
 				-- Studio-only test hook: the player attribute DebugWorkScale speeds up the work (MCP mouse input is slow)
@@ -471,7 +576,7 @@ function CarpetFlow.start()
 	player.CharacterAdded:Connect(function()
 		holding = nil
 		putAway()
-		setFirstPerson(false) -- the new character gets the normal camera until it is back at the station
+		setFirstPerson() -- keep first person after respawning
 	end)
 
 	Net.get("Reward").OnClientEvent:Connect(function(money)

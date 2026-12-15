@@ -428,7 +428,7 @@ function CarpetMesh.crustChanged(self: CarpetMesh, x0: number, y0: number, x1: n
 	local cols, rows = CFG.meshCols, CFG.meshRows
 	local c0, c1 = math.max(0, math.floor(u0 * (cols - 1)) - 1), math.min(cols - 1, math.ceil(u1 * (cols - 1)) + 1) -- +-1: edge vertices were moved onto the outline
 	local r0, r1 = math.max(0, math.floor(v0 * (rows - 1)) - 1), math.min(rows - 1, math.ceil(v1 * (rows - 1)) + 1)
-	local sw, sh, dirt = sim.w, sim.h, sim.dirt
+	local sw, sh, dirt = sim.w, sim.h, sim.crust
 	local crustMax = CFG.crustMax
 	local gridVertex, crustOf, lift, vu, vv = self.gridVertex, self.crustOf, self.lift, self.vu, self.vv
 	for r = r0, r1 do
@@ -444,7 +444,9 @@ function CarpetMesh.crustChanged(self: CarpetMesh, x0: number, y0: number, x1: n
 				local d00, d10 = buffer.readf32(dirt, i * 4), buffer.readf32(dirt, (i + 1) * 4)
 				local d01, d11 = buffer.readf32(dirt, (i + sw) * 4), buffer.readf32(dirt, (i + sw + 1) * 4)
 				local d = math.clamp((d00 + (d10 - d00) * fx) * (1 - fy) + (d01 + (d11 - d01) * fx) * fy, 0, 1)
-				lift[k] = crustMax * crustOf[k] * d * d * (3 - 2 * d)
+				local crustLeft = d
+				-- Direct height loss makes erosion visible from the first moment of contact.
+				lift[k] = crustMax * crustOf[k] * crustLeft
 			end
 		end
 	end

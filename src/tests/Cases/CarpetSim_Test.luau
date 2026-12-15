@@ -300,7 +300,7 @@ return function(t: any)
 			function() return sim:share(steps[1].metric) >= steps[1].doneAt end, 2))
 		t.expect.truthy(untilDone(Global.shampoo.radius, function(u, v) sim:shampoo(u, v, DT) end,
 			function() return sim:share(steps[2].metric) >= steps[2].doneAt end, 2))
-		local machine = 8 * Global.brush.cellsPerToolRadius -- the start tool (toothbrush)
+		local machine = require(Shared.Economy).machineCells(8) -- the start tool (toothbrush)
 		t.expect.truthy(untilDone(machine, function(u, v) sim:brush(u, v, machine, DT) end,
 			function() return sim:share(steps[3].metric) >= steps[3].doneAt end, 4))
 		local lastU, lastV = 0, 0
