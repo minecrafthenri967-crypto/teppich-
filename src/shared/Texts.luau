@@ -35,6 +35,8 @@ return {
 	wipe_shampoo = "Shampoo drauf, überall Schaum!",
 	wipe_brush = "Schrubben, bis der Dreck sich löst!",
 	wipe_squeegee = "Schaumwelle über den Rand schieben!",
-	wipe_rollUp = "Aufrollen",
+	wipe_rollUp = "Aufrollen [E]",
+	carpet_cursorLocked = "Alt: Mauszeiger",
+	carpet_cursorFree = "Alt: Zielen",
 	wipe_percent = "%d %%",
 }
