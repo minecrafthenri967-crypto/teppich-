@@ -24,12 +24,12 @@ local function pop(image: ImageLabel, target: number)
 end
 
 function StepHud.new(parent: ScreenGui): StepHud
-	local root = Style.frame(parent, offset(0, 0), offset(310, 52))
+	local root = Style.frame(parent, offset(0, 0), offset(346, 52))
 	root.Name = "StepHud"
 	root.AnchorPoint = Vector2.new(0.5, 0)
 	root.Visible = false
 	local badges, checks, stars = {}, {}, {}
-	for i, key in {"stepSpray", "stepScrub", "stepSqueegee"} do
+	for i, key in {"stepSpray", "stepShampoo", "stepScrub", "stepSqueegee"} do
 		local badge = Style.image(root, key, offset(19 + (i - 1) * 36, 20), offset(34, 35))
 		badge.AnchorPoint = Vector2.new(0.5, 0.5)
 		Instance.new("UIScale").Parent = badge
@@ -37,19 +37,20 @@ function StepHud.new(parent: ScreenGui): StepHud
 		local check = Style.label(badge, Texts.wipe_check, UDim2.fromScale(0.48, 0.48), UDim2.fromScale(0.54, 0.54), 20)
 		check.TextColor3 = Style.green
 		checks[i] = check
-		local star = Style.image(root, "starEmpty", offset(246 + (i - 1) * 24, 21), offset(24, 24))
+		if i > 3 then continue end
+		local star = Style.image(root, "starEmpty", offset(282 + (i - 1) * 24, 21), offset(24, 24))
 		star.AnchorPoint = Vector2.new(0.5, 0.5)
 		Instance.new("UIScale").Parent = star
 		stars[i] = star
 	end
-	local bar = Style.image(root, "barFrame", offset(110, 0), offset(120, 32), {165, 55, 1100, 142}, 0.14)
+	local bar = Style.image(root, "barFrame", offset(146, 0), offset(120, 32), {165, 55, 1100, 142}, 0.14)
 	local track = Style.frame(bar, UDim2.new(0, 23, 0.19, 0), UDim2.new(1, -28, 0.62, 0))
 	local clip = Style.frame(track, offset(0, 0), UDim2.fromScale(0, 1))
 	clip.ClipsDescendants = true
 	Style.image(clip, "barFill", offset(0, 0), offset(92, 20), {70, 50, 1063, 100}, 0.14)
 	local percent = Style.label(bar, "", offset(6, 0), UDim2.new(1, -9, 1, 0), 25)
 	percent.ZIndex = 3
-	local hint = Style.label(root, "", offset(0, 35), offset(310, 18), 17)
+	local hint = Style.label(root, "", offset(0, 35), offset(346, 18), 17)
 	local rollUp = Style.button(parent, Texts.wipe_rollUp, UDim2.new(0.5, 4, 1, -20), offset(148, 50))
 	rollUp.AnchorPoint = Vector2.new(0, 1)
 	rollUp.Visible = false

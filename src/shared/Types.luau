@@ -1,10 +1,11 @@
 --!strict
 -- Shared types: the contract between server, client and config.
 
--- brushRadius in grid cells (Global.gridSize per side) at width level 0; payout = money per carpet; amount = carpets per finished wipe
+-- brushRadius at width level 0 (machine radius = brushRadius * Global.brush.cellsPerToolRadius sim cells);
+-- payout = money per carpet; amount = carpets per finished wipe
 export type ToolDef = { id: string, price: number, brushRadius: number, payout: number, amount: number }
--- one carpet step; radius nil = the bought tool's brushRadius; doneAt = coverage that ends the step
-export type StepDef = { id: string, layer: "wet" | "foam" | "clean", radius: number?, doneAt: number }
+-- one carpet step: done when CarpetSim:share(metric) >= doneAt; the final step has no doneAt (stars, roll-up)
+export type StepDef = { id: string, metric: "wet" | "foam" | "scrubbed" | "clean", doneAt: number? }
 export type HelperDef = {
 	id: string,
 	price: number,

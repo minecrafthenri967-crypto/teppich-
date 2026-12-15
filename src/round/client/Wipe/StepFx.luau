@@ -1,4 +1,7 @@
 --!strict
+-- StepFx: per-step effects of the carpet flow: water / shampoo jet (Beam from the gun's nozzle), mist,
+-- foam flakes, squeegee droplets, loop sounds, the step-done flash, star sparkles and the missed-spot rings
+-- lying on the carpet surface. All instances are made once in new().
 local RunService = game:GetService("RunService")
 local Tweens = game:GetService("TweenService")
 local Global = require(game.ReplicatedStorage.Shared.Config.Global)
@@ -7,12 +10,8 @@ local Sfx = require(script.Parent.Sfx)
 local StepFx = {}
 StepFx.__index = StepFx
 
-local function attachment(carpet: BasePart, name: string): Attachment
-	local a = Instance.new("Attachment")
-	a.Name = name
-	a.Parent = carpet
-	return a
-end
+local PARK = CFrame.new(0, -500, 0)
+local RING_SIZE = 1.6 -- studs
 
 local function emitter(parent: Attachment, texture: string, tint: Color3, size: number): ParticleEmitter
 	local p = Instance.new("ParticleEmitter")
@@ -29,103 +28,117 @@ local function emitter(parent: Attachment, texture: string, tint: Color3, size: 
 	return p
 end
 
-local function beam(parent: Attachment, width0: number, width1: number, color: Color3): Beam
-	local b = Instance.new("Beam")
-	b.FaceCamera = true
-	b.Width0 = width0
-	b.Width1 = width1
-	b.Color = ColorSequence.new(color)
-	b.Transparency = NumberSequence.new(0.18)
-	b.Enabled = false
-	b.Parent = parent
-	return b
-end
-
 type State = {
-	carpet: BasePart, hit: Attachment, left: Attachment, right: Attachment,
-	jet: Beam, wave: Beam, mist: ParticleEmitter, flakes: ParticleEmitter,
-	drops: ParticleEmitter, sparkle: ParticleEmitter, spray: AudioPlayer, scrub: AudioPlayer,
-	rings: {ImageLabel}, flash: Highlight, heartbeat: RBXScriptConnection?,
-	lastEmit: number, lastMove: number, previous: Vector3?, direction: Vector3,
+	carpet: BasePart, hit: Attachment, jet: Beam,
+	mist: ParticleEmitter, flakes: ParticleEmitter, drops: ParticleEmitter, sparkle: ParticleEmitter,
+	spray: AudioPlayer, scrub: AudioPlayer,
+	rings: { Part }, ringTweens: { Tween }, flash: Highlight, heartbeat: RBXScriptConnection?,
+	lastEmit: number, lastMove: number, previous: Vector3?, stroking: boolean,
 }
 export type StepFx = typeof(setmetatable({} :: State, StepFx))
 
 function StepFx.new(carpet: BasePart): StepFx
-	local hit = attachment(carpet, "WipeHit")
-	local left = attachment(carpet, "FoamLeft")
-	local right = attachment(carpet, "FoamRight")
-	local jet = beam(hit, 0.05, 0.24, Color3.fromRGB(142, 223, 255))
+	local hit = Instance.new("Attachment")
+	hit.Name = "WipeHit"
+	hit.Parent = carpet
+	local jet = Instance.new("Beam")
+	jet.FaceCamera = true
+	jet.Width0, jet.Width1 = 0.06, 0.3
+	jet.Color = ColorSequence.new(Color3.fromRGB(142, 223, 255))
+	jet.Transparency = NumberSequence.new(0.18)
+	jet.LightEmission = 0.3
+	jet.Enabled = false
 	jet.Attachment1 = hit
-	local wave = beam(hit, 0.12, 0.12, Color3.fromRGB(182, 149, 109))
-	wave.Attachment0 = left
-	wave.Attachment1 = right
+	jet.Parent = hit
 	local flash = Instance.new("Highlight")
 	flash.FillColor = Color3.new(1, 1, 1)
 	flash.FillTransparency = 1
 	flash.OutlineTransparency = 1
+	flash.DepthMode = Enum.HighlightDepthMode.Occluded
 	flash.Parent = carpet
+	local rings, ringTweens = {}, {}
+	for k = 1, Global.missedMax do
+		local ring = Instance.new("Part")
+		ring.Name = "MissedRing"
+		ring.Anchored = true
+		ring.CanCollide = false
+		ring.CanQuery = false
+		ring.CanTouch = false
+		ring.CastShadow = false
+		ring.Transparency = 1
+		ring.Size = Vector3.new(RING_SIZE, 0.02, RING_SIZE)
+		ring.CFrame = PARK
+		local face = Instance.new("SurfaceGui") -- the UI image id only loads as an image label, not as a Decal
+		face.Face = Enum.NormalId.Top
+		face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		face.PixelsPerStud = 64
+		face.LightInfluence = 1
+		local image = Instance.new("ImageLabel")
+		image.BackgroundTransparency = 1
+		image.Size = UDim2.fromScale(1, 1)
+		image.Image = Global.uiImages.missRing
+		image.Parent = face
+		face.Parent = ring
+		ring.Parent = workspace
+		rings[k] = ring
+		ringTweens[k] = Tweens:Create(ring, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+			{ Size = Vector3.new(RING_SIZE * 1.22, 0.02, RING_SIZE * 1.22) })
+	end
 	local self: StepFx = setmetatable({
-		carpet = carpet, hit = hit, left = left, right = right, jet = jet, wave = wave,
+		carpet = carpet, hit = hit, jet = jet,
 		mist = emitter(hit, "smoke_main", Color3.fromRGB(172, 224, 255), 0.22),
 		flakes = emitter(hit, "smoke_main", Color3.fromRGB(255, 253, 242), 0.18),
 		drops = emitter(hit, "smoke_main", Color3.fromRGB(117, 77, 42), 0.10),
 		sparkle = emitter(hit, "sparkles_main", Color3.fromRGB(255, 214, 83), 0.36),
 		spray = Sfx.loop("spray", 0.8), scrub = Sfx.loop("scrubLoop", 0.75),
-		rings = {}, flash = flash, heartbeat = nil, previous = nil,
-		lastEmit = -math.huge, lastMove = -math.huge, direction = carpet.CFrame.LookVector,
+		rings = rings, ringTweens = ringTweens, flash = flash, heartbeat = nil, previous = nil,
+		lastEmit = -math.huge, lastMove = -math.huge, stroking = false,
 	}, StepFx)
 	self.heartbeat = RunService.Heartbeat:Connect(function()
-		if os.clock() - self.lastMove > 0.12 then
-			if self.scrub.IsPlaying then self.scrub:Stop() end
-			self.wave.Enabled = false
-		end
+		if os.clock() - self.lastMove > 0.12 and self.scrub.IsPlaying then self.scrub:Stop() end
 	end)
 	return self
 end
 
+-- Button let go / walked away: loops stop, the jet goes off.
 function StepFx.release(self: StepFx)
 	self.spray:Stop()
 	self.scrub:Stop()
 	self.jet.Enabled = false
-	self.wave.Enabled = false
 	self.previous = nil
+	self.stroking = false
 end
 
 function StepFx.press(self: StepFx, stepId: string)
 	self:release()
-	if stepId == "spray" then self.spray:Play() end
+	if stepId == "hose" or stepId == "shampoo" then self.spray:Play() end
 end
 
-function StepFx.stroke(self: StepFx, stepId: string, hit: Vector3, moving: boolean, nozzle: Attachment?)
-	local up = self.carpet.CFrame.UpVector
+-- One working frame at the tool head `hit` (on the carpet surface). nozzle: the gun's nozzle for the jet.
+function StepFx.stroke(self: StepFx, stepId: string, hit: Vector3, nozzle: Attachment?)
 	local delta = hit - (self.previous or hit)
-	local moved = moving and delta.Magnitude > 0.001
+	local moved = self.previous ~= nil and delta.Magnitude > 0.001
 	local now = os.clock()
-	if moved then
-		self.lastMove = now
-		self.direction = delta.Unit
-	end
+	if moved then self.lastMove = now end
+	self.hit.WorldPosition = hit + Vector3.yAxis * 0.03
 	local p: ParticleEmitter
-	if stepId == "spray" then
-		self.hit.WorldPosition = hit + up * 0.03
+	if stepId == "hose" or stepId == "shampoo" then
+		local shampoo = stepId == "shampoo"
+		self.jet.Color = ColorSequence.new(if shampoo then Color3.fromRGB(255, 255, 250) else Color3.fromRGB(142, 223, 255))
+		self.jet.Width1 = if shampoo then 0.45 else 0.3
 		self.jet.Attachment0 = nozzle
 		self.jet.Enabled = nozzle ~= nil
-		p = self.mist
-	elseif stepId == "scrub" then
-		self.hit.WorldPosition = hit + up * 0.16
+		if not self.spray.IsPlaying then self.spray:Play() end
+		p = if shampoo then self.flakes else self.mist
+	elseif stepId == "brush" then
+		self.hit.WorldPosition = hit + Vector3.yAxis * 0.2
 		if moved and not self.scrub.IsPlaying then self.scrub:Play() end
 		p = self.flakes
 	else
-		if not self.previous or not moving then Sfx.play("squeegee", 0.8) end
-		local halfWidth = (Global.steps[3].radius or 1) * (self.carpet.Size.X + self.carpet.Size.Z) / (2 * Global.gridSize)
-		local lip = hit + self.direction * 0.08 + up * 0.09
-		local side = self.direction:Cross(up) * halfWidth
-		self.left.WorldPosition = lip - side
-		self.right.WorldPosition = lip + side
-		self.hit.WorldPosition = lip + side * (math.random() * 2 - 1)
-		self.wave.Enabled = moved
+		if not self.stroking then Sfx.play("squeegee", 0.8) end
 		p = self.drops
 	end
+	self.stroking = true
 	self.previous = hit
 	if now - self.lastEmit >= 0.05 then
 		self.lastEmit = now
@@ -133,10 +146,17 @@ function StepFx.stroke(self: StepFx, stepId: string, hit: Vector3, moving: boole
 	end
 end
 
-function StepFx.stepDone(self: StepFx, _stepId: string)
+-- The jet points at nothing (head off the carpet or out of reach): stop the effects, keep the loop state.
+function StepFx.idle(self: StepFx)
+	self.jet.Enabled = false
+	self.previous = nil
+end
+
+function StepFx.stepDone(self: StepFx, _stepId: string, surface: BasePart?)
 	Sfx.play("stepDone")
+	self.flash.Adornee = surface
 	self.flash.FillTransparency = 0.48
-	Tweens:Create(self.flash, TweenInfo.new(0.18), {FillTransparency = 1}):Play()
+	Tweens:Create(self.flash, TweenInfo.new(0.18), { FillTransparency = 1 }):Play()
 end
 
 function StepFx.star(self: StepFx, n: number)
@@ -144,23 +164,17 @@ function StepFx.star(self: StepFx, n: number)
 	self.sparkle:Emit(8)
 end
 
-function StepFx.showMissed(self: StepFx, uvs: {Vector2})
-	for _, ring in self.rings do ring:Destroy() end
-	table.clear(self.rings)
-	local surface = self.carpet:FindFirstChild("WipeSurface")
-	if not surface then return end
-	for _, uv in uvs do
-		local ring = Instance.new("ImageLabel")
-		ring.BackgroundTransparency = 1
-		ring.Image = Global.uiImages.missRing
-		ring.AnchorPoint = Vector2.new(0.5, 0.5)
-		ring.Position = UDim2.fromScale(uv.X, uv.Y)
-		ring.Size = UDim2.fromOffset(80, 80)
-		ring.ZIndex = 5
-		ring.Parent = surface
-		Tweens:Create(ring, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-			{Size = UDim2.fromOffset(98, 98), ImageTransparency = 0.32}):Play()
-		table.insert(self.rings, ring)
+-- Pulsing rings lying on the carpet surface at these world points (empty: hide all).
+function StepFx.showMissed(self: StepFx, points: { Vector3 })
+	for k, ring in self.rings do
+		local point = points[k]
+		if point then
+			ring.CFrame = CFrame.new(point + Vector3.yAxis * 0.03)
+			self.ringTweens[k]:Play()
+		else
+			self.ringTweens[k]:Cancel()
+			ring.CFrame = PARK
+		end
 	end
 end
 
@@ -168,7 +182,8 @@ function StepFx.destroy(self: StepFx)
 	if self.heartbeat then self.heartbeat:Disconnect() end
 	self:release()
 	self:showMissed({})
-	for _, instance in {self.hit, self.left, self.right, self.flash, self.spray, self.scrub} do instance:Destroy() end
+	for _, ring in self.rings do ring:Destroy() end
+	for _, instance in { self.hit, self.flash, self.spray, self.scrub } do instance:Destroy() end
 end
 
 return StepFx

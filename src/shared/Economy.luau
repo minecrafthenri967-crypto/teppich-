@@ -17,14 +17,10 @@ function Economy.brushRadius(tool: Types.ToolDef, widthLevel: number, def: Types
 	return tool.brushRadius * (1 + def.step * widthLevel)
 end
 
--- one carpet by hand: each step covers doneAt of the grid with a swipe of width 2*r
--- (2*r*handCellsPerSecond cells per second), plus the unroll/roll-up rituals
-function Economy.expectedCarpetSeconds(scrubRadius: number): number
-	local seconds = Global.ritualSeconds
-	for _, step in Global.steps do
-		seconds += step.doneAt * Global.gridSize ^ 2 / (2 * (step.radius or scrubRadius) * Global.handCellsPerSecond)
-	end
-	return seconds
+-- one carpet by hand (all 4 physical steps plus the rituals)
+-- shortcut: prototype, retune with the economy after the play-test (the scrub radius is ignored until then)
+function Economy.expectedCarpetSeconds(_scrubRadius: number): number
+	return Global.prototypeCarpetSeconds
 end
 
 function Economy.minWipeSeconds(scrubRadius: number): number

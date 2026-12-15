@@ -275,7 +275,7 @@ local function buildFallback(self: CarpetMesh)
 	base.Name = "Base"
 	base.Size = UDim2.fromScale(1, 1)
 	base.BackgroundTransparency = 1
-	base.Image = Global.images.rugClean
+	base.Image = Global.images.carpetClean
 	base.Parent = clip
 	gui.Parent = anchor
 	self.gui, self.clip, self.base = gui, clip, base
@@ -463,6 +463,13 @@ end
 -- World position of the flat top surface (without crust) at (u, v).
 function CarpetMesh.worldAt(self: CarpetMesh, u: number, v: number): Vector3
 	return self.origin:PointToWorldSpace(Vector3.new((u - 0.5) * WIDTH, THICK, (v - 0.5) * DEPTH))
+end
+
+-- Current crust height (studs above worldAt) at (u, v): the nearest top vertex, 0 in the fallback.
+function CarpetMesh.liftAt(self: CarpetMesh, u: number, v: number): number
+	local cols, rows = CFG.meshCols, CFG.meshRows
+	local k = self.gridVertex[math.round(math.clamp(v, 0, 1) * (rows - 1)) * cols + math.round(math.clamp(u, 0, 1) * (cols - 1))]
+	return if k then self.lift[k] or 0 else 0
 end
 
 function CarpetMesh._step(self: CarpetMesh, dt: number)

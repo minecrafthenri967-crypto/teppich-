@@ -1,5 +1,5 @@
 --!strict
--- Economy: pure formulas plus the Map1 guardrails (§11: no dead phase at start or between tools).
+-- Economy: pure formulas. The Map1 income guardrails return after the play-test (see expectedCarpetSeconds).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 return function(t: any)
@@ -10,12 +10,6 @@ return function(t: any)
 
 	local up = Map1.toolUpgrades
 	local hu = Map1.helperUpgrades
-
-	-- money per second of hand wiping with a tool at all upgrade levels 0
-	local function handIncome(tool: any): number
-		local money = Economy.carpetReward(tool, { payout = 0, amount = 0 }, Map1, 1)
-		return money / Economy.expectedCarpetSeconds(tool.brushRadius)
-	end
 
 	t.test("upgradePrice grows geometrically and floors", function()
 		t.expect.equal(Economy.upgradePrice({ basePrice = 10, growth = 2, maxLevel = 5, step = 0.1 }, 3), 80)
@@ -42,14 +36,7 @@ return function(t: any)
 		t.expect.near(Economy.brushRadius(tool, 2, up.width), tool.brushRadius * (1 + 2 * up.width.step))
 	end)
 
-	t.test("wider brush => strictly smaller minWipeSeconds", function()
-		local tool = Map1.tools[1]
-		local prev = math.huge
-		for lvl = 0, up.width.maxLevel do
-			local s = Economy.minWipeSeconds(Economy.brushRadius(tool, lvl, up.width))
-			t.expect.truthy(s < prev)
-			prev = s
-		end
+	t.test("minWipeSeconds is the expected carpet time times minWipeFactor", function()
 		t.expect.near(Economy.minWipeSeconds(3), Economy.expectedCarpetSeconds(3) * Global.minWipeFactor)
 	end)
 
@@ -67,26 +54,11 @@ return function(t: any)
 		t.expect.near(Economy.starMultiplier(3), 2)
 	end)
 
-	t.test("expectedCarpetSeconds matches the step sum", function()
-		local r = 8
-		local sum = Global.ritualSeconds
-		for _, step in Global.steps do
-			sum += step.doneAt * Global.gridSize ^ 2 / (2 * (step.radius or r) * Global.handCellsPerSecond)
-		end
-		t.expect.near(Economy.expectedCarpetSeconds(r), sum)
-	end)
-
-	t.test("wider scrub radius => strictly shorter carpet", function()
-		t.expect.truthy(Economy.expectedCarpetSeconds(9) < Economy.expectedCarpetSeconds(8))
-		t.expect.truthy(Economy.expectedCarpetSeconds(60) < Economy.expectedCarpetSeconds(30))
-	end)
-
-	t.test("guardrail: toothbrush carpet <= 10 s, carpetCleaner 4..6.5 s", function()
-		local brush = Economy.expectedCarpetSeconds(Map1.tools[1].brushRadius)
-		local cleaner = Economy.expectedCarpetSeconds(Map1.tools[#Map1.tools].brushRadius)
-		if brush > 10 or cleaner < 4 or cleaner > 6.5 then
-			error(`toothbrush {brush} s, carpetCleaner {cleaner} s`)
-		end
+	-- shortcut: prototype carpet time (spec 10f); the radius-dependent time and the income guardrails
+	-- (30 s buys the cheapest item, next tool within 15 min) come back with the economy after the play-test
+	t.test("expectedCarpetSeconds is the prototype carpet time", function()
+		t.expect.near(Economy.expectedCarpetSeconds(8), Global.prototypeCarpetSeconds)
+		t.expect.near(Economy.expectedCarpetSeconds(56), Global.prototypeCarpetSeconds)
 	end)
 
 	t.test("payout level raises money only, not carpets", function()
@@ -125,32 +97,5 @@ return function(t: any)
 		t.expect.near(m2, m0 * (1 + 2 * hu.speed.step))
 		local m3 = Economy.helperRates(def, { count = 3, speed = 0, payout = 2, amount = 0 }, Map1, 2)
 		t.expect.near(m3, m0 * (1 + 2 * hu.payout.step) * 2)
-	end)
-
-	t.test("guardrail: 30 s of toothbrush hand wiping buys the cheapest item", function()
-		local cheapest = math.huge
-		for _, tool in Map1.tools do
-			if tool.price > 0 then
-				cheapest = math.min(cheapest, tool.price)
-			end
-		end
-		for _, helper in Map1.helpers do
-			cheapest = math.min(cheapest, Economy.helperPrice(helper, 0))
-		end
-		for _, group in { up, hu } do
-			for _, def in group do
-				cheapest = math.min(cheapest, Economy.upgradePrice(def, 0))
-			end
-		end
-		t.expect.truthy(30 * handIncome(Map1.tools[1]) >= cheapest)
-	end)
-
-	t.test("guardrail: every next tool is affordable within 15 min of the previous tool's income", function()
-		for i = 2, #Map1.tools do
-			local earned = 900 * handIncome(Map1.tools[i - 1])
-			if earned < Map1.tools[i].price then
-				error(`{Map1.tools[i].id} costs {Map1.tools[i].price}, 15 min earn only {earned}`)
-			end
-		end
 	end)
 end

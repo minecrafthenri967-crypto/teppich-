@@ -57,8 +57,14 @@ return function(t: any)
 	end)
 
 	t.test("carpet steps, stars and money multipliers are consistent", function()
-		t.expect.equal(#Global.steps, 3)
-		t.expect.equal(Global.steps[#Global.steps].layer, "clean")
+		local ids = {}
+		for i, step in Global.steps do
+			ids[i] = step.id
+			t.expect.truthy(Texts["wipe_" .. step.id])
+			t.expect.truthy(i == #Global.steps or (step.doneAt > 0 and step.doneAt <= 1))
+		end
+		t.expect.deepEqual(ids, { "hose", "shampoo", "brush", "squeegee" })
+		t.expect.equal(Global.steps[#Global.steps].metric, "clean")
 		for i = 2, #Global.starThresholds do
 			t.expect.truthy(Global.starThresholds[i] > Global.starThresholds[i - 1])
 		end
