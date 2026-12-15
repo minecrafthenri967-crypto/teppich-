@@ -40,7 +40,7 @@ return {
 	carry_carrying = "Teppich tragen – bring ihn zu deinem Platz",
 	carry_pickup = "[E] Teppich nehmen",
 	carry_place = "[E] Teppich ausrollen",
-	carpet_cursorLocked = "Alt halten: Mauszeiger",
-	carpet_cursorFree = "Alt loslassen: Umschauen",
+	carpet_cursorLocked = "Strg: Mauszeiger frei",
+	carpet_cursorFree = "Strg: Maus sperren",
 	wipe_percent = "%d %%",
 }

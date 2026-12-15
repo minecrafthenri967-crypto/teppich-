@@ -75,7 +75,7 @@ function CarpetFlow.start()
 	local done = Net.get("CarpetDone")
 
 	-- First person throughout the game: the camera is locked, the work point is where the
-	-- screen centre looks, Alt frees the cursor for UI, E rolls up. New bindings use the Input Action System.
+	-- screen centre looks, Ctrl toggles the cursor for UI, E rolls up. New bindings use the Input Action System.
 	local fpActive = false
 	local cursorFree = false
 	local aimGui = Instance.new("ScreenGui")
@@ -127,7 +127,7 @@ cursorRelease.Parent = gui
 		action.Parent = controls
 		return action
 	end
-	local freeCursorAction = inputAction("FreeCursor", { Enum.KeyCode.LeftAlt, Enum.KeyCode.RightAlt })
+	local freeCursorAction = inputAction("FreeCursor", { Enum.KeyCode.LeftControl, Enum.KeyCode.RightControl })
 	-- Carrying: the station's carpet comes from the carpet mountain. The server owns the state
 	-- (player attribute CarpetState) and the roll under the arm; the client shows prompt and status.
 	local CARRY = Global.carry
@@ -217,8 +217,7 @@ cursorRelease.Parent = gui
 		dot.Visible = not free
         cursorHint.Text = if free then Texts.carpet_cursorFree else Texts.carpet_cursorLocked
     end
-    freeCursorAction.Pressed:Connect(function() releaseCursor(true) end)
-    freeCursorAction.Released:Connect(function() releaseCursor(false) end)
+    freeCursorAction.Pressed:Connect(function() releaseCursor(not cursorFree) end) -- Ctrl toggles lock / free
     UIS.WindowFocusReleased:Connect(function() releaseCursor(false) end)
     -- the visible surface height at a point: crust on the carpet, the floor next to it
 	local function surfaceY(p: Vector3): number
