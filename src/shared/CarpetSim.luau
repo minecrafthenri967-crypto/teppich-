@@ -17,6 +17,7 @@ export type CarpetSim = typeof(setmetatable(
 		inside: buffer, -- u8, 1 = cell centre inside the shape
 		insideCount: number,
 		dirt: buffer,
+		crust: buffer, -- loose surface thickness, independent of embedded dirt
 		hard: buffer,
 		wet: buffer,
 		foam: buffer,
@@ -42,9 +43,9 @@ local function writef(b: buffer, i: number, value: number)
 	buffer.writef32(b, i * 4, value)
 end
 
--- 1 in the inner half of the radius, smooth falloff to 0 at the radius
-local function falloff(distance: number, radius: number): number
-	local t = math.clamp((radius - distance) / (0.5 * radius), 0, 1)
+-- 1 out to inner * radius, smooth falloff to 0 at the radius
+local function falloff(distance: number, radius: number, inner: number): number
+	local t = math.clamp((radius - distance) / ((1 - inner) * radius), 0, 1)
 	return t * t * (3 - 2 * t)
 end
 
@@ -57,6 +58,7 @@ function CarpetSim.new(w: number, h: number, seed: number): CarpetSim
 		inside = buffer.create(n),
 		insideCount = 0,
 		dirt = buffer.create(n * 4),
+		crust = buffer.create(n * 4),
 		hard = buffer.create(n * 4),
 		wet = buffer.create(n * 4),
 		foam = buffer.create(n * 4),
@@ -112,12 +114,18 @@ function CarpetSim.reset(self: CarpetSim)
 	local n = self.w * self.h
 	for i = 0, n - 1 do
 		writef(self.dirt, i, if buffer.readu8(self.inside, i) == 1 then 1 else 0)
+		writef(self.crust, i, if buffer.readu8(self.inside, i) == 1 then 1 else 0)
 	end
 	buffer.fill(self.wet, 0, 0)
 	buffer.fill(self.foam, 0, 0)
 	buffer.fill(self.grime, 0, 0)
 	self.carryFoam, self.carryGrime = 0, 0
 	self.lx0, self.ly0, self.lx1, self.ly1 = 0, 0, -1, -1
+	self:_markDirty(0, 0, self.w - 1, self.h - 1)
+end
+
+function CarpetSim.flattenCrust(self: CarpetSim)
+	buffer.fill(self.crust, 0, 0)
 	self:_markDirty(0, 0, self.w - 1, self.h - 1)
 end
 
@@ -133,8 +141,10 @@ function CarpetSim._touch(self: CarpetSim, x0: number, y0: number, x1: number, y
 	self.lx0, self.ly0, self.lx1, self.ly1 = x0, y0, x1, y1
 end
 
--- Calls fn(i, weight) for every inside cell within `radius` cells of (u, v), weight 0..1.
-function CarpetSim._disc(self: CarpetSim, u: number, v: number, radius: number, fn: (number, number) -> ())
+-- Calls fn(i, weight) for every inside cell within `radius` cells of (u, v), weight 0..1:
+-- full out to inner * radius (default half), then a soft edge.
+function CarpetSim._disc(self: CarpetSim, u: number, v: number, radius: number, fn: (number, number) -> (), inner: number?)
+	local full = inner or 0.5
 	local w, h = self.w, self.h
 	local r = math.max(radius, 1)
 	local cx, cy = u * w, v * h
@@ -147,7 +157,7 @@ function CarpetSim._disc(self: CarpetSim, u: number, v: number, radius: number, 
 			local i = y * w + x
 			if buffer.readu8(self.inside, i) == 1 then
 				local dx = x + 0.5 - cx
-				local weight = falloff(math.sqrt(dx * dx + dy * dy), r)
+				local weight = falloff(math.sqrt(dx * dx + dy * dy), r, full)
 				if weight > 0 then fn(i, weight) end
 			end
 		end
@@ -169,16 +179,50 @@ function CarpetSim.cell(self: CarpetSim, i: number): (number, number, number, nu
 	return readf(self.dirt, i), readf(self.hard, i), readf(self.wet, i), readf(self.foam, i), readf(self.grime, i)
 end
 
--- Water: wets, and rinses loose dirt a little (never below 0.7).
-function CarpetSim.hose(self: CarpetSim, u: number, v: number, dt: number)
-	local cfg = Global.hose
-	self:_disc(u, v, cfg.radius, function(i, weight)
-		writef(self.wet, i, math.min(1, readf(self.wet, i) + cfg.wetRate * dt * weight))
-		local dirt = readf(self.dirt, i)
-		if dirt > 0.7 then
-			writef(self.dirt, i, math.max(0.7, dirt - cfg.rinse * dt * (1 - readf(self.hard, i)) * weight))
-		end
-	end)
+-- Water exposes the pattern while leaving embedded dirt for the brush.
+function CarpetSim.hose(self: CarpetSim, u: number, v: number, dt: number, radius: number?, direction: Vector2?): number
+    local removed = 0
+    local cfg = Global.hose
+    local r = radius or cfg.radius
+    self:_disc(u, v, r, function(i, weight)
+        writef(self.wet, i, math.min(1, readf(self.wet, i) + cfg.wetRate * dt * weight))
+        local dirt = readf(self.dirt, i)
+        local loose = readf(self.crust, i)
+        local pressure = cfg.rinse * dt * (1 - 0.4 * readf(self.hard, i)) * weight
+        local eroded = math.min(loose, pressure * 16)
+        writef(self.crust, i, loose - eroded)
+        removed += eroded
+        if dirt > 0.5 then
+            local resistance = 1 - 0.4 * readf(self.hard, i)
+            local remaining = math.max(0.5, dirt - cfg.rinse * dt * resistance * weight)
+            writef(self.dirt, i, remaining)
+        end
+    end, 0.8)
+    -- Runoff carries loosened sediment beyond the pressure footprint.
+    if removed > 0 and direction and direction.Magnitude > 0.001 then
+        local flow = direction.Unit
+        local x = math.floor(u * self.w + flow.X * (r + 2))
+        local y = math.floor(v * self.h + flow.Y * (r + 2))
+        if x >= 0 and x < self.w and y >= 0 and y < self.h then
+            local j = y * self.w + x
+            if self:isInside(j) then
+                -- A small brown slurry patch, spread across neighbouring cells.
+                self:_disc((x + 0.5) / self.w, (y + 0.5) / self.h, 2, function(target, weight)
+                    writef(self.grime, target, math.min(1.5, readf(self.grime, target) + removed * weight * 0.12))
+                    -- Sediment runoff carries water and grime. Shampoo supplies the foam.
+                    writef(self.wet, target, 1)
+                end)            end
+        end
+    end
+    return removed
+end
+-- The bucket deposits a shallow puddle around the landing point.
+function CarpetSim.pourSoap(self: CarpetSim, u: number, v: number, dt: number)
+	local radius = Global.shampoo.radius
+	self:_disc(u, v, radius, function(i, weight)
+		writef(self.foam, i, math.max(readf(self.foam, i), math.min(0.8, readf(self.foam, i) + 6 * dt * weight)))
+		writef(self.wet, i, math.max(readf(self.wet, i), 0.8 * weight))
+	end, 0.9)
 end
 
 -- Foam, and the soapy water wets too (spots the hose missed are taken along).
