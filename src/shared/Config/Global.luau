@@ -58,7 +58,8 @@ return {
 		paintBudget = 12000 }, -- crustMax: studs the thickest dirt crust stands up; paintBudget: pixels CarpetPaint redraws per frame at most (~3 ms measured in Studio)
 	work = { reach = 13, equipDistance = 6 }, -- reach > depth (9): every cell is reachable from any carpet edge
 	-- radius = the fan the jet visibly covers (StepFx draws the spray cone with the same radius)
-	hose = { radius = 12, wetRate = 15, rinse = 0.15, spread = 0.25 },
+	-- rinse: how fast the jet erodes loose clumps (crust); dirtRinse: embedded dirt per second, floor 0.7 (the hose never cleans)
+	hose = { radius = 12, wetRate = 15, rinse = 0.15, dirtRinse = 0.3, spread = 0.25 },
 	shampoo = { radius = 9, foamRate = 18, wetRate = 8 }, -- wetRate: the soapy water wets too, so hose gaps are taken along
 	brush = { power = 14, whip = 0.8, hardSlow = 0.8, bareFoam = 0.25, cellsPerToolRadius = 0.75 }, -- bareFoam: wet but unfoamed carpet scrubs at this share; -- radius = bought tool's brushRadius * cellsPerToolRadius; hardSlow: a 0.9 crust loosens (1 - 0.8 * 0.9) = 0.28x (plan said 0.7, which cannot reach its own "3x slower" test)
 	squeegee = { halfWidth = 10, strip = 0.35, hardStrip = 0.5 }, -- hardStrip: a 0.9 crust strips at (1 - 0.5 * 0.9) = 0.55x, so what the brush left is taken along in a few passes

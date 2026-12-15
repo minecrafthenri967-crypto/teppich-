@@ -192,9 +192,10 @@ function CarpetSim.hose(self: CarpetSim, u: number, v: number, dt: number, radiu
         local eroded = math.min(loose, pressure * 16)
         writef(self.crust, i, loose - eroded)
         removed += eroded
-        if dirt > 0.5 then
+        -- the hose never cleans: embedded dirt only rinses down to 0.7, slower than the clumps erode
+        if dirt > 0.7 then
             local resistance = 1 - 0.4 * readf(self.hard, i)
-            local remaining = math.max(0.5, dirt - cfg.rinse * dt * resistance * weight)
+            local remaining = math.max(0.7, dirt - cfg.dirtRinse * dt * resistance * weight)
             writef(self.dirt, i, remaining)
         end
     end, 0.8)

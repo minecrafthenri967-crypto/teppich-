@@ -116,7 +116,10 @@ return function(t: any)
 		end
 		local soft, hard = loss(0), loss(0.9)
 		t.expect.truthy(soft > 0.1)
-		t.expect.truthy(soft >= 3 * hard)
+		-- hard spots are slower by the configured hardSlow (lowered for forgiving passes, so no longer 3x), and clearly so
+		local slower = 1 / (1 - Global.brush.hardSlow * 0.9)
+		t.expect.truthy(slower >= 2)
+		t.expect.truthy(soft >= 0.95 * slower * hard)
 		-- one frame never takes a cell from dirty to clean
 		t.expect.truthy(Global.brush.power * DT < 1 - Global.levels.clean)
 	end)
