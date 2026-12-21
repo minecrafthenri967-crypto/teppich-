@@ -17,3 +17,12 @@
 - Ergebnis: In „Teppich v3“ Schrottplatz, Dorf, eingerichtete Halle mit 4 Waschplätzen, Opa und Story-Deko gebaut (tools/map). Neu: Spielstand pro Spieler, 19 Story-Aufgaben, 5 Maschinen, Glitzer-Laden, Missionen, Events, seltene Teppiche, Finale mit neuem Berg, vorbereitete Robux-Käufe (src/round/server, src/shared/Config). Intro, Dialoge, Wegweiser, Aufgabenkarte, Tastenkürzel und Handy-Layout (src/round/client). Putzen schneller gemacht. 90 von 90 Tests grün, Place gespeichert.
 - Status: teilweise
 - Offen: In den Experience Settings Mesh-/Bild-APIs und Studio-API-Zugriff einschalten, danach echte Teppich-Optik und echtes Speichern testen; Servergröße auf 4 stellen; Mehrspieler und echtes Handy testen; Code ist noch nicht committet.
+
+### 2026-12-21 – Grafik-Umbau: Teppichberg, Putz-Animationen, 3D-Modelle, neue UI
+- Start: 2026-12-21T21:34:25+01:00
+- Ende: 2026-12-21T22:10:38+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Alles, was vor dem Map-Umbau schon da war, an den Cartoon-Stil anpassen: Teppichberg, Putz-Animationen, alte 3D-Modelle; dazu die komplette UI neu planen und bauen.
+- Ergebnis: Neue Blender-Modelle (Berg, 40 Teppiche, Werkzeuge, Robi; assets/blender/toon) hochgeladen und mit tools/map/Toon.luau eingebaut; Halle, Waschmaschine und Hof auf glatten Cartoon-Look umgestellt; Putzen neu dargestellt mit Matsch, Schaum und Schaumwelle (CarpetView, Splat, ToolRig, StepFx); UI komplett neu (Ui, Hud, Windows, StepHud, QuestCard, Dialogue, ShopView, PromptView); Reichweite der Teppich-Abgabe vergrößert, Galerie-Teppiche richtig herum. Unit-Tests 90/90 (danach nur noch Client-Optik und Map-Positionen geändert), am PC und in der iPhone-Simulation in Studio getestet, Place v3 gespeichert (Version 22).
+- Status: fertig
+- Offen: Studio-API-Zugriff einschalten und Speichern testen, maximale Spielerzahl auf 4 stellen, Mehrspieler und echtes Handy testen, Code committen (nur DEVLOG.md ist committet)
