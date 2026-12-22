@@ -107,3 +107,12 @@
 - Ergebnis: Gebrabbel komplett entfernt (Sfx, Dialogue, Film, Config/Voices gelöscht, build_sounds.py). Augen an Saugroboter, Drohne, Gabelstapler, Lastwagen und Schrubber entfernt, 13 Teppiche neu gezeichnet, neue Modelle und Bilder hochgeladen (assets/blender/toon). Abendlicht, dunkler Hof und dunkle Halle, Blumen, Ballons und Wimpel weg (tools/map). Menüs dunkel und kantig (Hud/Ui, Windows, Hud). Alle Story- und Filmtexte neu, „Glitzer“ heißt „Diamanten“. Neu: Combo, Bestzeit in der Spielerliste, Neon-Teppich (Extras, Round.server, Progress, PlayerData). Unit-Tests 99/99, am PC Film, Finale, Menüs, Verkauf und Combo geprüft, iPhone-Simulation quer und hochkant. Place als Version 50 gespeichert.
 - Status: fertig
 - Offen: Neon-Meldung an andere Spieler, Mehrspieler und echtes Handy sind nicht getestet. Weltweite Bestenliste und englische Texte fehlen. Studio-API-Zugriff einschalten, Spielerzahl auf 4 stellen. Code ist noch nicht committet, weil das GitHub-Repository öffentlich ist.
+
+### 2026-12-22 – Mitarbeiter, neue Musik, Film ohne Maschinen
+- Start: 2026-12-22T19:45:54+01:00
+- Ende: 2026-12-22T19:59:51+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Drohne und Gabelstapler aus dem Anfangsfilm nehmen, die Hintergrundmusik ersetzen und Mitarbeiter einbauen, die Teppiche zu Waschmaschine und Saugrobotern bringen, abholen und verkaufen.
+- Ergebnis: Film ohne Maschinen (FilmIntro). Mitarbeiter als kaufbarer Helfer mit eigener Aufgabe und Stand „Team“ (Map1, Economy, RunState, Story, Texts, Windows, tools/map/Hall, Figures, Workshop), sichtbare Laufwege, Rollen und Verkauf in World/Crew.luau; Roboter und Waschmaschine stehen ohne Teppiche still. 11 Songs mit ElevenLabs erzeugt, 6 hochgeladen (Film und 5 Hintergrund-Songs), Global und build_sounds.py angepasst. Unit-Tests 101/101, am PC Film, Laufwege, Verkauf, volles Team (54 Bilder pro Sekunde) und neuer Berg geprüft. Place als neue Version gespeichert.
+- Status: fertig
+- Offen: Die Songs hat noch kein Mensch angehört. Vier eigene Event-Songs liegen bereit, Roblox nimmt erst ab 2027-01-13 wieder Audio an; bis dahin nutzen die Events die neuen Songs mit. Echtes Handy und Mehrspieler nicht getestet. Code ist noch nicht committet, weil das GitHub-Repository öffentlich ist.
