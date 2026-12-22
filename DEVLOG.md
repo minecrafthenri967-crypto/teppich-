@@ -26,3 +26,12 @@
 - Ergebnis: Neue Blender-Modelle (Berg, 40 Teppiche, Werkzeuge, Robi; assets/blender/toon) hochgeladen und mit tools/map/Toon.luau eingebaut; Halle, Waschmaschine und Hof auf glatten Cartoon-Look umgestellt; Putzen neu dargestellt mit Matsch, Schaum und Schaumwelle (CarpetView, Splat, ToolRig, StepFx); UI komplett neu (Ui, Hud, Windows, StepHud, QuestCard, Dialogue, ShopView, PromptView); Reichweite der Teppich-Abgabe vergrößert, Galerie-Teppiche richtig herum. Unit-Tests 90/90 (danach nur noch Client-Optik und Map-Positionen geändert), am PC und in der iPhone-Simulation in Studio getestet, Place v3 gespeichert (Version 22).
 - Status: fertig
 - Offen: Studio-API-Zugriff einschalten und Speichern testen, maximale Spielerzahl auf 4 stellen, Mehrspieler und echtes Handy testen, Code committen (nur DEVLOG.md ist committet)
+
+### 2026-12-22 – Tutorial-Agent eingerichtet
+- Start: 2026-12-22T12:31:01.0851560+01:00
+- Ende: 2026-12-22T12:33:57.2562820+01:00
+- Agent und Modell: Codex / gpt-6.3-astra
+- Aufgabe: Einen eigenen Sub-Agenten nur für das Tutorial und die Anfangsanimation einrichten. Der Nutzer möchte ihm selbst Anweisungen geben.
+- Ergebnis: Den separaten Chat „Tutorial & Anfangsanimation“ angelegt und verlinkt. Der Agent hat seine Bereitschaft bestätigt. Für diese Aufgabe wurde nur DEVLOG.md geändert.
+- Status: fertig
+- Offen: nichts
