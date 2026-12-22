@@ -35,3 +35,12 @@
 - Ergebnis: Den separaten Chat „Tutorial & Anfangsanimation“ angelegt und verlinkt. Der Agent hat seine Bereitschaft bestätigt. Für diese Aufgabe wurde nur DEVLOG.md geändert.
 - Status: fertig
 - Offen: nichts
+
+### 2026-12-22 – Teppich v3 optisch überarbeitet
+- Start: 2026-12-21T22:13:34.6939111+01:00
+- Ende: 2026-12-22T12:58:25.2397819+01:00
+- Agent und Modell: Codex / gpt-6.3-astra
+- Aufgabe: Hof, Halle, Dorf und Spielablauf im kräftigen Roblox-Look mit Noppen aufwerten, Laufwege erhalten und die Darstellung für PC und Handy verbessern.
+- Ergebnis: In tools/map/{Blocks,Village,Courtyard,Workshop,Finish}.luau die Umgebung, Beleuchtung, Galerie und Stoffoberflächen für den Berg und alle 40 Teppiche überarbeitet. In src/round/client/{Carpet/CarpetFlow,Carpet/CarpetView,Carpet/ToolRig,Wipe/StepFx,World/WorldView,World/PromptView.client,Hud/Hud,Hud/Ui,Hud/Windows,Hud/StepHud,Washer.client}.luau und src/round/server/Round.server.luau Reinigung, Aufrollen, Abholpunkt, Waschmaschine, Helfer, Menüs und Touch-Bedienung korrigiert. 90 von 90 Unit-Tests bestanden, danach letzte Darstellungsänderungen. Reinigung bis Verkauf auf Desktop und im iPhone-Simulator geprüft. Alle 40 Modelle und 40 Farbbilder geladen. Rojo-Build erfolgreich, 17 Skripte mit Studio abgeglichen, keine neuen Hindernisse durch die Dekoration. In Roblox Studio als Version 29 gespeichert, unveröffentlicht.
+- Status: fertig
+- Offen: Bildrate auf echten Mobilgeräten und Mehrspielerbetrieb prüfen. Einzelne Assetwarnungen in Studio nachverfolgen. Dauerhaftes Speichern von Spielerdaten war wegen deaktiviertem API-Zugriff im Studiotest nicht prüfbar.
