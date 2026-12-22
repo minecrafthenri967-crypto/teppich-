@@ -62,3 +62,12 @@
 - Ergebnis: phoneRing mit ElevenLabs erzeugt (4 Takes in assets/sfx/takes), etwas tiefer gestimmt, hochgeladen und in src/shared/Config/Global.luau, assets/sfx/ids.json und tools/sfx/build_sounds.py eingetragen. Lädt in Studio.
 - Status: fertig
 - Offen: Im Film noch nicht angehört. Der Place ist seit Version 38 nicht neu gespeichert, das kommt nach dem gemeinsamen Schlusstest.
+
+### 2026-12-22 – Anfangsfilm, Tutorial und Oma-Story gebaut
+- Start: 2026-12-22T12:34:17+01:00
+- Ende: 2026-12-22T14:52:54+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Das Spiel und das alte Tutorial ansehen, sich an beliebten Spielen wie „Hammer Million Nails“ orientieren und einen kleinen Anfangsfilm mit Story und ein gutes Tutorial bauen. Der Nutzer hat 8 Fragen beantwortet und das Drehbuch freigegeben.
+- Ergebnis: Film „Der verschwundene Hochzeitsteppich“ (34 s, 8 Szenen, überspringbar, Untertitel und Gebrabbel) in World/Film.luau, World/FilmIntro.luau und Config/Film.luau. Neues Finale mit Walzer in World/FilmFinale.luau. Figuren spielen und haben Gesichter (World/Puppet.luau), Oma ist neu (tools/map/Figures.luau, tools/map/Film.luau). Tutorial mit 4 Schritten, großem Pfeil, Umdreh-Schild und vorgemachter Handbewegung (World/Guide.client.luau, World/HandHint.luau). Menüknöpfe erscheinen einer nach dem anderen (Hud/Hud.luau, Config/Story.luau). Oma-Dauergag in den Aufgaben, StoryView, Dialogue, StepHud und QuestCard angepasst, tools/map/Hall.luau (Bühnenteppich), neue Tests in Story_Test.luau, Spec §10h und Bauplan. Behoben: Das alte Intro hing vorher und nachher je 5 Sekunden, und man konnte im Film weglaufen. In Studio getestet: PC, iPhone 13 quer und hochkant, Überspringen, Neustart der Figur im Film, wiederkehrender Spieler, erster Teppich bis zum ersten Kauf, Finale und neuer Berg. 96 von 96 Unit-Tests grün. Place als Version 45 gespeichert, nicht veröffentlicht. Videos: C:/Users/Henri/Videos/Teppich v3.
+- Status: fertig
+- Offen: Ton im Film einmal selbst anhören. Echtes Handy, Controller und mehrere Spieler testen. Ob der Film nur beim ersten Besuch kommt, erst mit eingeschaltetem Speichern prüfbar. Gemeinsamer Schlusstest durch den Haupt-Agenten läuft. Code ist noch nicht committet.
