@@ -53,3 +53,12 @@
 - Ergebnis: 250 Takes erzeugt und gesichert (assets/sfx/takes), 87 Klänge ausgewählt, gebaut (tools/sfx/build_sounds.py) und zu Roblox hochgeladen (assets/sfx/ids.json): Knöpfe, Putzen, Verkauf, Aufgaben, Events, Maschinen, Umgebung, Film, 12 Musikstücke und Gebrabbel für Opa, Oma, Bürgermeisterin und Reporter. Eingebaut mit Wipe/Sfx.luau, World/Sounds.client.luau, Config/Global.luau und Config/Voices.luau, dazu StepFx, CarpetView, CarpetFlow, WorldView, Washer.client, Ui, Windows. Behoben: Verkauf geht jetzt an jeder Stelle der Theke (PayoutStand, PayoutPrompts), gesperrte Knöpfe schließen das Fenster nicht mehr, F startet keinen Zeitauftrag, während Opa redet, Seife ist rosa statt grün, nasse Flecken sind klare Pfützen, große Geldbeträge sind kürzer (Format). Map: Wäscheleine mit echten Teppichen, Brunnen, TV-Wagen, Wimpel, Blockbäume, Gras und Blumen (tools/map). 96 von 96 Unit-Tests grün, kompletter Durchlauf mit Tonprotokoll am PC in Studio, als Version 38 gespeichert, nicht veröffentlicht.
 - Status: teilweise
 - Offen: Die Klänge hat noch kein Mensch angehört (Auswahl nach Messwerten und KI-Hörprobe). Gemeinsamer Schlusstest mit dem Tutorial-Agenten am PC und in der iPhone-Simulation, danach neu speichern. Mehrspieler und echtes Handy testen, Studio-API-Zugriff einschalten, Spielerzahl auf 4 stellen. Code ist noch nicht committet.
+
+### 2026-12-22 – Klingelton für den Anfangsfilm
+- Start: 2026-12-22T14:24:46+01:00
+- Ende: 2026-12-22T14:27:29+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Der Tutorial-Agent brauchte für die Szene, in der Opa sein Enkelkind anruft, den Klang eines lustigen alten Handys.
+- Ergebnis: phoneRing mit ElevenLabs erzeugt (4 Takes in assets/sfx/takes), etwas tiefer gestimmt, hochgeladen und in src/shared/Config/Global.luau, assets/sfx/ids.json und tools/sfx/build_sounds.py eingetragen. Lädt in Studio.
+- Status: fertig
+- Offen: Im Film noch nicht angehört. Der Place ist seit Version 38 nicht neu gespeichert, das kommt nach dem gemeinsamen Schlusstest.
