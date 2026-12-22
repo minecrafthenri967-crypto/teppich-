@@ -80,3 +80,21 @@
 - Ergebnis: In Studio am PC komplett durchgespielt: Film (34 s), alle vier Tutorial-Schritte, ein Teppich mit allen Putzschritten, Verkauf, Finale, „Neuer Berg!“. Alle erwarteten Klänge starten laut Tonprotokoll an der richtigen Stelle, auch der neue Lastwagen-Klang beim neuen Berg. iPhone-Simulation quer und hochkant: Anzeige, Laden und Halle passen, 60 Bilder pro Sekunde (auf dem PC simuliert). Keine Skriptfehler. Nichts geändert, Place ist Version 45 ohne offene Änderungen. Korrektur zum Eintrag „Klingelton für den Anfangsfilm“: phoneRing ist danach gegen eine andere, ungestimmte Aufnahme getauscht worden.
 - Status: fertig
 - Offen: Klänge und Film mit Ton vom Nutzer anhören lassen. Speichern (und damit „Film nur beim ersten Mal“) ist ungetestet, solange der Studio-API-Zugriff aus ist. Mehrspieler, Controller und echtes Handy testen, Spielerzahl auf 4 stellen. Code ist noch nicht committet.
+
+### 2026-12-22 – Deutsche Reserve-Aufnahmen und GitHub-Prüfung
+- Start: 2026-12-22T15:57:11+01:00
+- Ende: 2026-12-22T19:07:32+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Alle Sätze als Reserve in echtem Deutsch mit ElevenLabs aufnehmen und den Code auf GitHub hochladen.
+- Ergebnis: 19 deutsche Aufnahmen (Opa, Oma, Bürgermeisterin, Reporter) erzeugt und in assets/sfx/takes gesichert. Der Code wurde nicht hochgeladen: Das GitHub-Repository ist öffentlich, das wusste der Nutzer bei seiner Zusage nicht.
+- Status: teilweise
+- Offen: Nutzer entscheidet, ob das Repository privat wird oder öffentlich bleibt. Die Aufnahmen sind nicht in einzelne Sätze geschnitten und nicht angehört.
+
+### 2026-12-22 – Konzept: Spiel für Jugendliche statt Kleinkinder
+- Start: 2026-12-22T19:04:20+01:00
+- Ende: 2026-12-22T19:07:32+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Das Gebrabbel ersetzen (Deutsch und Englisch oder nur Untertitel) und überlegen, wie das Spiel weniger nach Kleinkind aussieht, z. B. ohne Augen auf Geräten.
+- Ergebnis: Texte, Film, Figuren, Geräte und Teppiche durchgesehen, neuen Look in Teppich v3 kurz ausprobiert und wieder zurückgesetzt (nicht gespeichert), Vergleichsbild und Vorschlag für Ton, Look, Stimme und Spielreize erstellt. Am Spiel wurde nichts geändert.
+- Status: teilweise
+- Offen: Zustimmung des Nutzers, danach Umbau. Neue Stimmen vor dem Abo-Ende am 23.12. aufnehmen; ElevenLabs hatte am Abend eine Störung.
