@@ -116,3 +116,12 @@
 - Ergebnis: Film ohne Maschinen (FilmIntro). Mitarbeiter als kaufbarer Helfer mit eigener Aufgabe und Stand „Team“ (Map1, Economy, RunState, Story, Texts, Windows, tools/map/Hall, Figures, Workshop), sichtbare Laufwege, Rollen und Verkauf in World/Crew.luau; Roboter und Waschmaschine stehen ohne Teppiche still. 11 Songs mit ElevenLabs erzeugt, 6 hochgeladen (Film und 5 Hintergrund-Songs), Global und build_sounds.py angepasst. Unit-Tests 101/101, am PC Film, Laufwege, Verkauf, volles Team (54 Bilder pro Sekunde) und neuer Berg geprüft. Place als neue Version gespeichert.
 - Status: fertig
 - Offen: Die Songs hat noch kein Mensch angehört. Vier eigene Event-Songs liegen bereit, Roblox nimmt erst ab 2027-01-13 wieder Audio an; bis dahin nutzen die Events die neuen Songs mit. Echtes Handy und Mehrspieler nicht getestet. Code ist noch nicht committet, weil das GitHub-Repository öffentlich ist.
+
+### 2026-12-22 – Feinschliff für Teppich v3
+- Start: 2026-12-22T20:17:47.2738501+01:00
+- Ende: 2026-12-22T20:33:06.5043333+01:00
+- Agent und Modell: Codex / gpt-6.2-sol
+- Aufgabe: Teppich v3 im vorhandenen Roblox-Stil vom Einstieg bis zum Finale überarbeiten. Werkzeuge, Deko, Hochdruckreiniger, den Kran und die Enthüllung des Teppichbergs priorisieren und Übergaben kurz halten.
+- Ergebnis: tools/map/{Figures,Finish,Polish}.luau überarbeiten die Werkzeugmodelle, Garage und Hofdetails, Farbpalette und Kran. WorldView.luau animiert Ausleger und Hubseil getrennt, FilmIntro.luau räumt die Sicht auf den Berg frei und inszeniert die Enthüllung, Crew.luau vereinfacht Übergaben und Aufgabenverteilung. CarpetFlow, CarpetView, ToolRig, StepFx und Global verbinden einen sichtbaren Rundstrahl mit schnellerem Auswaschen, matterem Dreck und gerichtetem Spritzwasser. 101/101 Unit-Tests, Rojo-Build, PC-Reinigung bis Verkauf, Intro und Finale, iPhone-17-Pro-Ansicht und vollständiger Kranzyklus geprüft. Bei Stichproben blieb die Klaue über dem Berg, am Stand verschwand die Rolle aus der Hand des Mitarbeiters. Studio-Version 56 gespeichert.
+- Status: fertig
+- Offen: Leistung auf echtem Handy, Mehrspieler und dauerhafte Datenspeicherung in Roblox bleiben ungeprüft. Studio-API-Zugriff war deaktiviert. Version 56 ist unveröffentlicht.
