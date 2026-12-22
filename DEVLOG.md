@@ -98,3 +98,12 @@
 - Ergebnis: Texte, Film, Figuren, Geräte und Teppiche durchgesehen, neuen Look in Teppich v3 kurz ausprobiert und wieder zurückgesetzt (nicht gespeichert), Vergleichsbild und Vorschlag für Ton, Look, Stimme und Spielreize erstellt. Am Spiel wurde nichts geändert.
 - Status: teilweise
 - Offen: Zustimmung des Nutzers, danach Umbau. Neue Stimmen vor dem Abo-Ende am 23.12. aufnehmen; ElevenLabs hatte am Abend eine Störung.
+
+### 2026-12-22 – Umbau für Jugendliche, Stimmen entfernt
+- Start: 2026-12-22T19:10:23+01:00
+- Ende: 2026-12-22T19:36:09+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Alle Stimmen entfernen, nur Untertitel und Soundeffekte behalten. Dazu den vorgeschlagenen Umbau für Jugendliche bauen.
+- Ergebnis: Gebrabbel komplett entfernt (Sfx, Dialogue, Film, Config/Voices gelöscht, build_sounds.py). Augen an Saugroboter, Drohne, Gabelstapler, Lastwagen und Schrubber entfernt, 13 Teppiche neu gezeichnet, neue Modelle und Bilder hochgeladen (assets/blender/toon). Abendlicht, dunkler Hof und dunkle Halle, Blumen, Ballons und Wimpel weg (tools/map). Menüs dunkel und kantig (Hud/Ui, Windows, Hud). Alle Story- und Filmtexte neu, „Glitzer“ heißt „Diamanten“. Neu: Combo, Bestzeit in der Spielerliste, Neon-Teppich (Extras, Round.server, Progress, PlayerData). Unit-Tests 99/99, am PC Film, Finale, Menüs, Verkauf und Combo geprüft, iPhone-Simulation quer und hochkant. Place als Version 50 gespeichert.
+- Status: fertig
+- Offen: Neon-Meldung an andere Spieler, Mehrspieler und echtes Handy sind nicht getestet. Weltweite Bestenliste und englische Texte fehlen. Studio-API-Zugriff einschalten, Spielerzahl auf 4 stellen. Code ist noch nicht committet, weil das GitHub-Repository öffentlich ist.
