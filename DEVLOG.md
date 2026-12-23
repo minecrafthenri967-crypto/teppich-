@@ -143,3 +143,12 @@
 - Ergebnis: Rund 1.200 von 6.100 Objekten entfernt: Gras, Steine, Pfützen, 14 von 16 Pflanzkästen, Autowracks, Reifen, Fässer, Paletten, alte Waschmaschinen, Bodenmarkierungen, Blumenbeete, zwei der vier Lichterketten, Lampen und Lüftungsgitter an der Hallenfront, Streifen an den Waschplätzen. Der Stapel sauberer Teppiche steht jetzt neben dem Weg statt darauf. Geändert im Place und in tools/map/{Yard,Courtyard,Hall,Workshop,Polish}.luau, dazu FilmIntro.luau (nicht mehr nötige Baum-Ausblendung entfernt). 101/101 Unit-Tests, Film ab der Teppichlawine und Spielstart am PC angesehen. Place gespeichert.
 - Status: fertig
 - Offen: Dorfstraße vor dem Tor ist unverändert. Die geänderten Bauskripte wurden nicht neu ausgeführt, der Place wurde direkt angepasst. Place ist unveröffentlicht.
+
+### 2026-12-23 – Neue Werkzeug-Sets statt Zahnbürste
+- Start: 2026-12-23T14:29:06+01:00
+- Ende: 2026-12-23T14:57:55+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Werkzeuge komplett überarbeiten, weil sie und die Zahnbürste keinen Sinn ergeben. Vorher drei Fragen stellen.
+- Ergebnis: Antworten des Nutzers: Zahnbürste ganz raus, echte Profi-Geräte, ein Kauf verbessert alle vier Schritte. Neu: Alte Handbürste, Schrubber, Akku-Bürste, Poliermaschine, Aufsitzmaschine, jeweils mit eigener Wasserpistole, Seifeneimer und Abzieher (tools/map/Tools.luau, ReplicatedStorage.CleanSets). Beim Schrubben ist jetzt das gekaufte Gerät in der Hand statt immer derselben Scheibe (ToolRig). Seife, Abzieherbreite und Mindestzeit pro Teppich werden mit jedem Set besser (Map1, Types, Economy, RunState, CarpetSim, CarpetFlow, CarpetView). Shop-Wand, Symbole (neues Icon-Blatt hochgeladen), Texte, Story und Film angepasst. 101/101 Unit-Tests. Am PC ganze Teppiche mit Handbürste und Aufsitzmaschine geputzt, einer davon verkauft, Poliermaschine bis zum Abziehen, Schrubber und Akku-Bürste beim Schrubben angesehen, Film und Shop geprüft. Studio-Version 62 gespeichert.
+- Status: fertig
+- Offen: Echtes Handy und Mehrspieler nicht geprüft. Alle Schrubbgeräte nutzen noch denselben Ton. Version 62 ist unveröffentlicht. Code ist weiter nicht committet, weil das GitHub-Repository öffentlich ist.
