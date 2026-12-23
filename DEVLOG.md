@@ -125,3 +125,12 @@
 - Ergebnis: tools/map/{Figures,Finish,Polish}.luau überarbeiten die Werkzeugmodelle, Garage und Hofdetails, Farbpalette und Kran. WorldView.luau animiert Ausleger und Hubseil getrennt, FilmIntro.luau räumt die Sicht auf den Berg frei und inszeniert die Enthüllung, Crew.luau vereinfacht Übergaben und Aufgabenverteilung. CarpetFlow, CarpetView, ToolRig, StepFx und Global verbinden einen sichtbaren Rundstrahl mit schnellerem Auswaschen, matterem Dreck und gerichtetem Spritzwasser. 101/101 Unit-Tests, Rojo-Build, PC-Reinigung bis Verkauf, Intro und Finale, iPhone-17-Pro-Ansicht und vollständiger Kranzyklus geprüft. Bei Stichproben blieb die Klaue über dem Berg, am Stand verschwand die Rolle aus der Hand des Mitarbeiters. Studio-Version 56 gespeichert.
 - Status: fertig
 - Offen: Leistung auf echtem Handy, Mehrspieler und dauerhafte Datenspeicherung in Roblox bleiben ungeprüft. Studio-API-Zugriff war deaktiviert. Version 56 ist unveröffentlicht.
+
+### 2026-12-23 – Anfangsfilm: Zahnbürste und Teppichberg logisch erzählt
+- Start: 2026-12-23T14:07:40+01:00
+- Ende: 2026-12-23T14:18:23+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Die Geschichte mit der Zahnbürste und die Szene, in der die Teppiche ausgeschüttet werden, ergeben keinen Sinn und sollen überarbeitet werden.
+- Ergebnis: FilmIntro.luau: Laster kippt auf Omas Teppich und Opas Werkzeugtisch, vier weitere Laster schütten dazu, der Berg wächst aus liegenbleibenden Teppichen bis zur Million, Opa rennt davor weg. Die Zahnbürste war als einziges Werkzeug noch im Bad. Film.luau (Musik kann später einsetzen), Config/Film.luau und Config/Story.luau (neue Texte, Film jetzt 35,7 Sekunden). Filmlicht gedimmt. 101/101 Unit-Tests, Film am PC aufgenommen und angesehen, Überspringen mitten in der Szene geprüft. Studio-Version 59 gespeichert.
+- Status: fertig
+- Offen: Hochformat und echtes Handy mit den neuen Szenen nicht geprüft, Ton nicht angehört. Version 59 ist unveröffentlicht. Code ist weiter nicht committet, weil das GitHub-Repository öffentlich ist.
