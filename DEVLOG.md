@@ -179,3 +179,12 @@
 - Ergebnis: Neuer Baukasten Hud/Ui.luau (kräftige Verläufe, Noppen, dicke schwarze Ränder, neue Schrift, Glanz, Knöpfe mit Feder und Funken) und neues Hud/Juice.luau (Münzflug in die Geldbörse, hochzählende Zahlen, Konfettikanonen, Lichtstrahlen, Randblitz, Kamera-Ruck). 48 Symbole neu als glänzende Sticker, vier Bildblätter und fünf Partikelbilder hochgeladen. Umgebaut: HUD, Putzanzeige, alle fünf Menüs, Aufgabenkarte, Großansagen (mit Warteschlange), Verkauf, Dialoge, Tasten-Hinweise, Preisschilder, Tutorial, Finale-Fenster. Putzeffekte stärker: Wasserstrahl, Schlamm, Funkeln, Schockring, Sternenregen. Shop schließt sich bei neuem Werkzeug oder neuer Maschine. Dateien: src/round/client/{Hud,World,Wipe,Carpet}, assets/blender/toon/icons.py und asset_ids.md. Place als Version 70 gespeichert. Geprüft: 108 von 108 Tests, 60 Bilder pro Sekunde am PC auch bei vollem Konfetti, PC sowie Handy quer und hochkant.
 - Status: fertig
 - Offen: Auf einem echten Handy testen (Bildrate, Lesbarkeit), Lautstärke der vielen kleinen Töne anhören, Mehrspieler.
+
+### 2026-12-23 – Brunnen entfernt
+- Start: 2026-12-23T21:34:55+01:00
+- Ende: 2026-12-23T21:56:29+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Der Brunnen im Hof ist unnötig und soll weg.
+- Ergebnis: Brunnen mit Wasserstrahlen aus Stufe 4 der Geschichte gelöscht, sein Wasserrauschen entfernt und den Satz der Bürgermeisterin angepasst, die Bürgermeisterin bleibt. Geändert: tools/map/Hall.luau, tools/map/Courtyard.luau, src/round/client/World/Sounds.client.luau, src/shared/Config/Story.luau, src/shared/Config/Global.luau; dieselben Änderungen direkt in Studio eingetragen. Tests außerhalb des Spiels: 104 von 105 bestanden, der eine Fehler kommt daher, dass das Modul nur auf einem laufenden Server startet.
+- Status: teilweise
+- Offen: Place speichern und kurz im Spiel ansehen, sobald der laufende Spieltest des Nutzers beendet ist.
