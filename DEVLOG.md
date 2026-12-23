@@ -161,3 +161,12 @@
 - Ergebnis: Bugs behoben: Nach dem Finale konnte man am neuen Berg keinen Teppich nehmen, wenn noch einer am Waschplatz lag (CarpetFlow); Mitarbeiter liefen durch Gabelstapler (WorldView, Crew); im Hochformat lag das Werkzeug außerhalb des Bildes (ToolRig); zwei von drei Tagesmissionen verlangten immer dasselbe (Extras). Neu: 12 Fundstücke unter dem Dreck mit Geld, Diamanten, Opas Kommentar und Platz in der Sammlung (Config/Finds, Progress, PlayerData, Round.server, Net, CarpetSim, StepFx, StoryView, Windows, icons.py, neues Icon-Blatt); nach der Story zeigt die Karte das nächste Ziel (QuestCard); jedes Schrubbgerät klingt anders hoch (StepFx). 104/104 Unit-Tests. Am PC geprüft: Putzen bis Verkauf, alle Menüs, Maschinen, Staubmäuse, Goldene Minute, Zeitauftrag starten, Waschmaschine, Tod beim Tragen, Finale, neuer Berg. iPhone-Simulator quer und hochkant angesehen.
 - Status: fertig
 - Offen: Mehrspieler, echtes Handy und dauerhaftes Speichern in Roblox nicht geprüft. Der Ton wurde nicht angehört. Place ist unveröffentlicht. Code ist weiter nicht committet, weil das GitHub-Repository öffentlich ist.
+
+### 2026-12-23 – Balance, Spielzeit und ständig etwas Neues
+- Start: 2026-12-23T15:30:17+01:00
+- Ende: 2026-12-23T15:41:55+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Das Spiel ausbalancieren, die Spielzeit machbar machen und dafür sorgen, dass alle paar Minuten oder Sekunden etwas passiert.
+- Ergebnis: Spieler-Simulation mit den echten Spielmodulen (src/tests/Pacing.luau, Pacing_Test). Spielzeit laut Simulation: Profi 38, normal 47, langsam 63 Minuten; längste Pause ohne etwas Neues 2,0 / 2,0 / 2,4 Minuten über je 15 Durchläufe. Preise und Verdienste neu (Map1), seltene Teppiche bringen 3x/8x/25x statt 5x/25x/100x, Combo hält 90 statt 60 Sekunden, Ereignisse alle 95 statt 200 Sekunden und ab Aufgabe 4 (Extras, Story). Neu: 9 zusätzliche Aufgaben und neue Reihenfolge, Eilaufträge, Pakete vom Himmel, Ereignis „Ladung verloren“, Belohnung alle 100.000 Teppiche (Surprises.luau, Progress, RunState, Round.server, Net, StoryView, Sounds, Hud). 108/108 Unit-Tests. Am PC geprüft: Eilauftrag bis Verkauf, Paket, Ladung verloren, Meilenstein. Place als Version gespeichert.
+- Status: fertig
+- Offen: Die Zeiten pro Teppich in der Simulation sind Annahmen, mit echten Spielern noch nicht gemessen. Handy-Ansicht der neuen Elemente, Mehrspieler und dauerhaftes Speichern nicht geprüft. Place ist unveröffentlicht. Code ist weiter nicht committet, weil das GitHub-Repository öffentlich ist.
