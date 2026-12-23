@@ -152,3 +152,12 @@
 - Ergebnis: Antworten des Nutzers: Zahnbürste ganz raus, echte Profi-Geräte, ein Kauf verbessert alle vier Schritte. Neu: Alte Handbürste, Schrubber, Akku-Bürste, Poliermaschine, Aufsitzmaschine, jeweils mit eigener Wasserpistole, Seifeneimer und Abzieher (tools/map/Tools.luau, ReplicatedStorage.CleanSets). Beim Schrubben ist jetzt das gekaufte Gerät in der Hand statt immer derselben Scheibe (ToolRig). Seife, Abzieherbreite und Mindestzeit pro Teppich werden mit jedem Set besser (Map1, Types, Economy, RunState, CarpetSim, CarpetFlow, CarpetView). Shop-Wand, Symbole (neues Icon-Blatt hochgeladen), Texte, Story und Film angepasst. 101/101 Unit-Tests. Am PC ganze Teppiche mit Handbürste und Aufsitzmaschine geputzt, einer davon verkauft, Poliermaschine bis zum Abziehen, Schrubber und Akku-Bürste beim Schrubben angesehen, Film und Shop geprüft. Studio-Version 62 gespeichert.
 - Status: fertig
 - Offen: Echtes Handy und Mehrspieler nicht geprüft. Alle Schrubbgeräte nutzen noch denselben Ton. Version 62 ist unveröffentlicht. Code ist weiter nicht committet, weil das GitHub-Repository öffentlich ist.
+
+### 2026-12-23 – Kompletter Spieltest, Bugs behoben, Fundstücke
+- Start: 2026-12-23T14:59:18+01:00
+- Ende: 2026-12-23T15:14:23+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Das ganze Spiel auf Bugs testen, den Spielspaß beurteilen und wo nötig verbessern.
+- Ergebnis: Bugs behoben: Nach dem Finale konnte man am neuen Berg keinen Teppich nehmen, wenn noch einer am Waschplatz lag (CarpetFlow); Mitarbeiter liefen durch Gabelstapler (WorldView, Crew); im Hochformat lag das Werkzeug außerhalb des Bildes (ToolRig); zwei von drei Tagesmissionen verlangten immer dasselbe (Extras). Neu: 12 Fundstücke unter dem Dreck mit Geld, Diamanten, Opas Kommentar und Platz in der Sammlung (Config/Finds, Progress, PlayerData, Round.server, Net, CarpetSim, StepFx, StoryView, Windows, icons.py, neues Icon-Blatt); nach der Story zeigt die Karte das nächste Ziel (QuestCard); jedes Schrubbgerät klingt anders hoch (StepFx). 104/104 Unit-Tests. Am PC geprüft: Putzen bis Verkauf, alle Menüs, Maschinen, Staubmäuse, Goldene Minute, Zeitauftrag starten, Waschmaschine, Tod beim Tragen, Finale, neuer Berg. iPhone-Simulator quer und hochkant angesehen.
+- Status: fertig
+- Offen: Mehrspieler, echtes Handy und dauerhaftes Speichern in Roblox nicht geprüft. Der Ton wurde nicht angehört. Place ist unveröffentlicht. Code ist weiter nicht committet, weil das GitHub-Repository öffentlich ist.
