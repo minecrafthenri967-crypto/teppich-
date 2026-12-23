@@ -170,3 +170,12 @@
 - Ergebnis: Spieler-Simulation mit den echten Spielmodulen (src/tests/Pacing.luau, Pacing_Test). Spielzeit laut Simulation: Profi 38, normal 47, langsam 63 Minuten; längste Pause ohne etwas Neues 2,0 / 2,0 / 2,4 Minuten über je 15 Durchläufe. Preise und Verdienste neu (Map1), seltene Teppiche bringen 3x/8x/25x statt 5x/25x/100x, Combo hält 90 statt 60 Sekunden, Ereignisse alle 95 statt 200 Sekunden und ab Aufgabe 4 (Extras, Story). Neu: 9 zusätzliche Aufgaben und neue Reihenfolge, Eilaufträge, Pakete vom Himmel, Ereignis „Ladung verloren“, Belohnung alle 100.000 Teppiche (Surprises.luau, Progress, RunState, Round.server, Net, StoryView, Sounds, Hud). 108/108 Unit-Tests. Am PC geprüft: Eilauftrag bis Verkauf, Paket, Ladung verloren, Meilenstein. Place als Version gespeichert.
 - Status: fertig
 - Offen: Die Zeiten pro Teppich in der Simulation sind Annahmen, mit echten Spielern noch nicht gemessen. Handy-Ansicht der neuen Elemente, Mehrspieler und dauerhaftes Speichern nicht geprüft. Place ist unveröffentlicht. Code ist weiter nicht committet, weil das GitHub-Repository öffentlich ist.
+
+### 2026-12-23 – Neue Oberfläche und Effekte im Simulator-Stil
+- Start: 2026-12-23T15:51:46+01:00
+- Ende: 2026-12-23T16:10:29+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Die komplette Oberfläche und alle Effekte überarbeiten, mit viel mehr Dopamin, so wie andere Roblox-Spiele.
+- Ergebnis: Neuer Baukasten Hud/Ui.luau (kräftige Verläufe, Noppen, dicke schwarze Ränder, neue Schrift, Glanz, Knöpfe mit Feder und Funken) und neues Hud/Juice.luau (Münzflug in die Geldbörse, hochzählende Zahlen, Konfettikanonen, Lichtstrahlen, Randblitz, Kamera-Ruck). 48 Symbole neu als glänzende Sticker, vier Bildblätter und fünf Partikelbilder hochgeladen. Umgebaut: HUD, Putzanzeige, alle fünf Menüs, Aufgabenkarte, Großansagen (mit Warteschlange), Verkauf, Dialoge, Tasten-Hinweise, Preisschilder, Tutorial, Finale-Fenster. Putzeffekte stärker: Wasserstrahl, Schlamm, Funkeln, Schockring, Sternenregen. Shop schließt sich bei neuem Werkzeug oder neuer Maschine. Dateien: src/round/client/{Hud,World,Wipe,Carpet}, assets/blender/toon/icons.py und asset_ids.md. Place als Version 70 gespeichert. Geprüft: 108 von 108 Tests, 60 Bilder pro Sekunde am PC auch bei vollem Konfetti, PC sowie Handy quer und hochkant.
+- Status: fertig
+- Offen: Auf einem echten Handy testen (Bildrate, Lesbarkeit), Lautstärke der vielen kleinen Töne anhören, Mehrspieler.
