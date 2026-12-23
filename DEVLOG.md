@@ -134,3 +134,12 @@
 - Ergebnis: FilmIntro.luau: Laster kippt auf Omas Teppich und Opas Werkzeugtisch, vier weitere Laster schütten dazu, der Berg wächst aus liegenbleibenden Teppichen bis zur Million, Opa rennt davor weg. Die Zahnbürste war als einziges Werkzeug noch im Bad. Film.luau (Musik kann später einsetzen), Config/Film.luau und Config/Story.luau (neue Texte, Film jetzt 35,7 Sekunden). Filmlicht gedimmt. 101/101 Unit-Tests, Film am PC aufgenommen und angesehen, Überspringen mitten in der Szene geprüft. Studio-Version 59 gespeichert.
 - Status: fertig
 - Offen: Hochformat und echtes Handy mit den neuen Szenen nicht geprüft, Ton nicht angehört. Version 59 ist unveröffentlicht. Code ist weiter nicht committet, weil das GitHub-Repository öffentlich ist.
+
+### 2026-12-23 – Weniger Deko in Hof und Halle
+- Start: 2026-12-23T14:18:43+01:00
+- Ende: 2026-12-23T14:21:52+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Es ist zu viel Deko da, alles wirkt zu voll. Aufräumen.
+- Ergebnis: Rund 1.200 von 6.100 Objekten entfernt: Gras, Steine, Pfützen, 14 von 16 Pflanzkästen, Autowracks, Reifen, Fässer, Paletten, alte Waschmaschinen, Bodenmarkierungen, Blumenbeete, zwei der vier Lichterketten, Lampen und Lüftungsgitter an der Hallenfront, Streifen an den Waschplätzen. Der Stapel sauberer Teppiche steht jetzt neben dem Weg statt darauf. Geändert im Place und in tools/map/{Yard,Courtyard,Hall,Workshop,Polish}.luau, dazu FilmIntro.luau (nicht mehr nötige Baum-Ausblendung entfernt). 101/101 Unit-Tests, Film ab der Teppichlawine und Spielstart am PC angesehen. Place gespeichert.
+- Status: fertig
+- Offen: Dorfstraße vor dem Tor ist unverändert. Die geänderten Bauskripte wurden nicht neu ausgeführt, der Place wurde direkt angepasst. Place ist unveröffentlicht.
