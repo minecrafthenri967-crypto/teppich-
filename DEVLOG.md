@@ -188,3 +188,12 @@
 - Ergebnis: Brunnen mit Wasserstrahlen aus Stufe 4 der Geschichte gelöscht, sein Wasserrauschen entfernt und den Satz der Bürgermeisterin angepasst, die Bürgermeisterin bleibt. Geändert: tools/map/Hall.luau, tools/map/Courtyard.luau, src/round/client/World/Sounds.client.luau, src/shared/Config/Story.luau, src/shared/Config/Global.luau; dieselben Änderungen direkt in Studio eingetragen. Tests außerhalb des Spiels: 104 von 105 bestanden, der eine Fehler kommt daher, dass das Modul nur auf einem laufenden Server startet.
 - Status: teilweise
 - Offen: Place speichern und kurz im Spiel ansehen, sobald der laufende Spieltest des Nutzers beendet ist.
+
+### 2026-12-23 – Großer Umbau nach dem ersten Durchspielen
+- Start: 2026-12-23T22:09:41+01:00
+- Ende: 2026-12-23T22:43:35+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Alle Punkte des Nutzers nach seinem ersten kompletten Durchgang umsetzen (mehr tragen, eigene Upgrades je Gerät, kleinere Werkzeuge, weniger Ereignisse, Einrollen, Zeitauftrag weg, Berg, Kollision, Waschmaschinen und Kräne, Sammlung, Tanz), vorher Fragen stellen.
+- Ergebnis: Transport-Kette (Mitarbeiter, Drohne, Stapler, Kran bringen; Waschmaschine und Saugroboter putzen und verdienen) mit Anzeige im Menü; 4 bis 5 eigene Upgrades je Maschine, dazu Lauftempo, Tragkraft und Verhandeln für den Spieler und je eins pro Werkzeug; bis zu 6 Teppiche als Stapel tragen, nacheinander putzen, zusammen verkaufen; Seife wird jetzt gezielt gekippt, Seife, Bürste und Abzieher voll ausgebaut 2,5- bis 3-mal kleiner; Einrollen in 0,4 Sekunden in der echten Teppichform; nur noch Goldene Minute alle 8 Minuten und seltenere Eilaufträge, weniger Blitze, Töne und Überschriften; Zeitauftrag, Mäuse, Pakete, verlorene Ladung und Vollgas entfernt; Berg schrumpft gleichmäßiger; keine Kollision mit Personen; 3 sichtbare Waschmaschinen und 2 Kräne; Sammlung nur noch im Menü; Finale mit Walzer und Party. Durchgang laut Simulation 68, 86 und 105 Minuten (schnell, normal, langsam). Neue Dateien: src/shared/CarpetRoll.luau, src/round/client/World/Dance.luau, tools/map/Machines.luau; geändert vor allem Map1, Global, Extras, Story, Economy, RunState, Round, Progress, CarpetSim, CarpetFlow, CarpetView, Crew, WorldView, Washer, Windows, Hud und die Tests. 109 von 109 Tests bestanden. Place gespeichert als Version 78 (damit ist auch der Brunnen gespeichert entfernt).
+- Status: fertig
+- Offen: Mit echten Spielern die Spielzeit prüfen, auf einem echten Handy und zu mehreren testen, Lautstärke anhören.
