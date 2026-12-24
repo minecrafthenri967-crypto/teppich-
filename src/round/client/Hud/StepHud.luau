@@ -1,115 +1,132 @@
 --!strict
-local Tweens = game:GetService("TweenService")
+-- StepHud: the cleaning tracker at the lower edge: the four steps with their progress and three stars.
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Input = game:GetService("UserInputService")
 local Global = require(Shared.Config.Global)
 local Texts = require(Shared.Texts)
-local Style = require(script.Parent.Style)
+local Juice = require(script.Parent.Juice)
+local Ui = require(script.Parent.Ui)
 
 local StepHud = {}
 StepHud.__index = StepHud
-local offset = UDim2.fromOffset
+
+local STEPS = { { icon = "hose", name = "Abspülen" }, { icon = "shampoo", name = "Einseifen" }, { icon = "scrub", name = "Bürsten" }, { icon = "squeegee", name = "Abziehen" } }
+local CELL = 216
+type Chip = { cell: Frame, icon: ImageLabel, label: TextLabel, percent: TextLabel, fill: (number, boolean?) -> () }
 
 export type StepHud = typeof(setmetatable({} :: {
-	root: Frame, hint: TextLabel, percent: TextLabel, rollUp: ImageButton,
-	badges: {ImageLabel}, checks: {TextLabel}, stars: {ImageLabel}, clip: Frame,
-	wantRollUp: boolean, index: number, earned: number, pulse: Tween,
+	root: Frame, chips: { Chip }, stars: { ImageLabel },
+	batch: Frame, batchText: TextLabel, rollUp: TextButton, wantRollUp: boolean, index: number, earned: number,
 }, StepHud))
 
-local function pop(image: ImageLabel, target: number)
-	local scale = image:FindFirstChildOfClass("UIScale")
-	if scale then
-		scale.Scale = target * 1.24
-		Tweens:Create(scale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = target}):Play()
-	end
-end
-
-function StepHud.new(parent: ScreenGui): StepHud
-	local root = Style.frame(parent, offset(0, 0), offset(346, 52))
+function StepHud.new(parent: Frame): StepHud
+	local root, face = Ui.card(parent, UDim2.new(), UDim2.fromOffset(24 + 4 * CELL + 126, 88), "glass")
 	root.Name = "StepHud"
-	root.AnchorPoint = Vector2.new(0.5, 0)
 	root.Visible = false
-	local badges, checks, stars = {}, {}, {}
-	for i, key in {"stepSpray", "stepShampoo", "stepScrub", "stepSqueegee"} do
-		local badge = Style.image(root, key, offset(19 + (i - 1) * 36, 20), offset(34, 35))
-		badge.AnchorPoint = Vector2.new(0.5, 0.5)
-		Instance.new("UIScale").Parent = badge
-		badges[i] = badge
-		local check = Style.label(badge, Texts.wipe_check, UDim2.fromScale(0.48, 0.48), UDim2.fromScale(0.54, 0.54), 20)
-		check.TextColor3 = Style.green
-		checks[i] = check
-		if i > 3 then continue end
-		local star = Style.image(root, "starEmpty", offset(282 + (i - 1) * 24, 21), offset(24, 24))
-		star.AnchorPoint = Vector2.new(0.5, 0.5)
-		Instance.new("UIScale").Parent = star
-		stars[i] = star
+	local chips: { Chip } = {}
+	for i, step in STEPS do
+		local cell = Ui.frame(face, UDim2.fromOffset(12 + (i - 1) * CELL, 10), UDim2.fromOffset(CELL - 8, 68))
+		cell.BackgroundColor3 = Ui.colors.white[1]
+		Ui.round(cell, 11)
+		local _, fill = Ui.bar(cell, UDim2.fromOffset(12, 53), UDim2.fromOffset(CELL - 32, 7), "green")
+		chips[i] = {
+			cell = cell, fill = fill,
+			icon = Ui.glyph(cell, step.icon, UDim2.fromOffset(11, 12), 30),
+			label = Ui.text(cell, step.name, UDim2.fromOffset(48, 8), UDim2.fromOffset(94, 38), 27, nil, Enum.TextXAlignment.Left),
+			percent = Ui.text(cell, "", UDim2.fromOffset(146, 12), UDim2.fromOffset(52, 30), 18, Ui.accent, Enum.TextXAlignment.Right),
+		}
 	end
-	local bar = Style.image(root, "barFrame", offset(146, 0), offset(120, 32), {165, 55, 1100, 142}, 0.14)
-	local track = Style.frame(bar, UDim2.new(0, 23, 0.19, 0), UDim2.new(1, -28, 0.62, 0))
-	local clip = Style.frame(track, offset(0, 0), UDim2.fromScale(0, 1))
-	clip.ClipsDescendants = true
-	Style.image(clip, "barFill", offset(0, 0), offset(92, 20), {70, 50, 1063, 100}, 0.14)
-	local percent = Style.label(bar, "", offset(6, 0), UDim2.new(1, -9, 1, 0), 25)
-	percent.ZIndex = 3
-	local hint = Style.label(root, "", offset(0, 35), offset(346, 18), 17)
-	local rollUp = Style.button(parent, Texts.wipe_rollUp, UDim2.new(0.5, 4, 1, -20), offset(148, 50))
-	rollUp.AnchorPoint = Vector2.new(0, 1)
-	rollUp.Visible = false
-	local scale = Instance.new("UIScale")
-	scale.Parent = rollUp
-	local pulse = Tweens:Create(scale, TweenInfo.new(0.65, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {Scale = 1.025})
-	local function layout()
-		local width = parent.AbsoluteSize.X
-		local narrow = width < 640
-		local counterWidth = math.clamp(width - (if narrow then 24 else 440), 0, 360)
-		root.Position = UDim2.new(0.5, 0, 0, (if narrow then 74 else 8) + counterWidth / 6)
-		rollUp.Size = offset(math.clamp(width / 2 - 12, 72, 148), 50)
+	local stars = {}
+	for i = 1, 3 do stars[i] = Juice.image(face, "starEmpty", UDim2.fromOffset(34 + 4 * CELL + (i - 1) * 38, 44), 38) end
+	local batch, batchFace = Ui.card(root, UDim2.new(0.5, 0, 0, -44), UDim2.fromOffset(210, 38), "glass", 12)
+	batch.AnchorPoint = Vector2.new(0.5, 0)
+	batch.Visible = false
+	local batchText = Ui.text(batchFace, "", UDim2.fromOffset(8, 4), UDim2.new(1, -16, 1, -8), 21, Ui.white)
+	local rollUp = Ui.button(parent, UDim2.new(0.5, 0, 1, -28), UDim2.fromOffset(330, 76), "green", Texts.wipe_rollUp, nil, 36)
+	rollUp.button.Name = "RollUp"
+	rollUp.button.AnchorPoint = Vector2.new(0.5, 1)
+	rollUp.button.Visible = false
+	local function caption()
+		if not rollUp.caption then return end
+		local touch = Input.PreferredInput == Enum.PreferredInput.Touch
+		local pad = Input.PreferredInput == Enum.PreferredInput.Gamepad
+		rollUp.caption.Text = if touch then "Aufrollen" elseif pad then "Aufrollen [X]" else Texts.wipe_rollUp
+		rollUp.button.Size = if touch then UDim2.fromOffset(300, 92) else UDim2.fromOffset(330, 76)
 	end
-	parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-	layout()
-	local self: StepHud = setmetatable({root = root, hint = hint, percent = percent, rollUp = rollUp,
-		badges = badges, checks = checks, stars = stars, clip = clip, index = 0, earned = 0,
-		wantRollUp = false, pulse = pulse}, StepHud)
+	-- at the lower edge; on touch screens the thumbs need that, so it goes below the mountain's progress
+	local function place()
+		local below = parent:GetAttribute("StepsBelow") == true
+		root.AnchorPoint = Vector2.new(0.5, if below then 1 else 0)
+		root.Position = if below then UDim2.new(0.5, 0, 1, -22) else UDim2.new(0.5, 0, 0, parent:GetAttribute("StepTop") or 134)
+		batch.Position = if below then UDim2.new(0.5, 0, 0, -44) else UDim2.new(0.5, 0, 1, 6)
+		-- others at the lower edge stay above it (attribute BottomClear)
+		local clear = if below and root.Visible then 118 else 0
+		parent:SetAttribute("BottomClear", clear)
+		rollUp.button.Position = UDim2.new(0.5, 0, 1, -28 - clear - (if below and batch.Visible then 46 else 0))
+	end
+	for _, name in { "StepTop", "StepsBelow" } do parent:GetAttributeChangedSignal(name):Connect(place) end
+	for _, thing in { root, batch } do thing:GetPropertyChangedSignal("Visible"):Connect(place) end
+	place()
+	Input:GetPropertyChangedSignal("PreferredInput"):Connect(caption)
+	caption()
+	local self: StepHud = setmetatable({
+		root = root, chips = chips, stars = stars, batch = batch, batchText = batchText, rollUp = rollUp.button, wantRollUp = false, index = 0, earned = 0,
+	}, StepHud)
 	self:setStep(1)
-	self:setCoverage(0)
 	return self
 end
 
 function StepHud.setStep(self: StepHud, index: number)
-	for i, badge in self.badges do
-		local target = if i == index then 1.12 else 0.82
-		local scale = badge:FindFirstChildOfClass("UIScale")
-		if scale then scale.Scale = target end
-		badge.ImageTransparency = if i > index then 0.48 else 0
-		self.checks[i].Visible = i < index
-		if i == self.index and i < index then pop(badge, target) end
+	for i, chip in self.chips do
+		local now, over = i == index, i < index
+		chip.cell.BackgroundTransparency = if now then 0 else 1
+		Juice.setGlyph(chip.icon, if over then "check" else STEPS[i].icon)
+		chip.icon.ImageColor3 = if now or over then Ui.accent else Ui.soft
+		chip.label.TextColor3 = if now then Ui.words else Ui.soft
+		chip.percent.Text = ""
+		chip.fill(if over then 1 else 0, true)
+		if self.root.Visible and now and index > self.index then Ui.pop(chip.cell, 0.85) end
 	end
 	self.index = index
-	self.hint.Text = (Texts :: any)["wipe_" .. Global.steps[index].id]
+	local controls = self.root.Parent
+	if controls then controls:SetAttribute("CleanStep", Global.steps[index].id) end -- the guide explains the step
 end
 
-function StepHud.setCoverage(self: StepHud, c: number)
-	self.percent.Text = string.format(Texts.wipe_percent, math.floor(c * 100))
-	self.clip.Size = UDim2.fromScale(math.clamp(c, 0, 1), 1)
+-- share of the whole carpet, over all four steps
+function StepHud.setProgress(self: StepHud, fraction: number)
+	local chip, share = self.chips[self.index], math.clamp(fraction * #STEPS - (self.index - 1), 0, 1)
+	chip.fill(share)
+	chip.percent.Text = string.format("%d %%", math.floor(share * 100))
+	local controls = self.root.Parent
+	if controls then controls:SetAttribute("CleanProgress", fraction) end -- the guide notices when somebody is stuck
 end
 
 function StepHud.setStars(self: StepHud, n: number)
 	for i, star in self.stars do
-		star.Image = if i <= n then Global.uiImages.starFull else Global.uiImages.starEmpty
-		if i > self.earned and i <= n then pop(star, 1) end
+		Ui.setIcon(star, if i <= n then "star" else "starEmpty")
+		if i > self.earned and i <= n then
+			Ui.pop(star, 2.6)
+			Juice.burst(star, { "glint" }, 6, 70)
+		end
 	end
 	self.earned = n
+end
+
+-- which carpet of the batch is being cleaned; nothing for a single one
+function StepHud.setBatch(self: StepHud, index: number, count: number)
+	self.batch.Visible = count > 1
+	self.batchText.Text = `Teppich {index} von {count}`
 end
 
 function StepHud.showRollUp(self: StepHud, visible: boolean)
 	self.wantRollUp = visible
 	local show = self.root.Visible and visible
 	if self.rollUp.Visible == show then return end
-	self.rollUp.Visible = show
-	if show then self.pulse:Play() else self.pulse:Cancel() end
+	if show then Ui.pop(self.rollUp) else self.rollUp.Visible = false end
 end
 
 function StepHud.setVisible(self: StepHud, on: boolean)
-	self.root.Visible = on
+	if on then Ui.pop(self.root, 0.85) else self.root.Visible = false end
 	self:showRollUp(self.wantRollUp)
 end
 

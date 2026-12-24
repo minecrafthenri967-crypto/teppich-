@@ -12,8 +12,26 @@
         "$path": "src/round/server"
       }
     },
+    "ReplicatedFirst": {
+      "$path": "src/first"
+    },
+    "StarterGui": {
+      "$ignoreUnknownInstances": true,
+      "CarpetGameHUD": {
+        "$className": "ScreenGui",
+        "$properties": {
+          "IgnoreGuiInset": true,
+          "ResetOnSpawn": false,
+          "DisplayOrder": 10,
+          "ScreenInsets": "DeviceSafeInsets",
+          "ZIndexBehavior": "Sibling"
+        }
+      }
+    },
     "StarterPlayer": {
-      "$properties": { "CameraMode": "LockFirstPerson" },
+      "$properties": {
+        "CameraMode": "LockFirstPerson"
+      },
       "StarterPlayerScripts": {
         "Round": {
           "$path": "src/round/client"
@@ -23,6 +41,9 @@
     "ServerStorage": {
       "UnitTest": {
         "$path": "src/tests"
+      },
+      "MapTools": {
+        "$path": "tools/map"
       }
     },
     "Workspace": {

@@ -3,53 +3,62 @@
 -- The head sits where the pointer hits the carpet plane, at most Global.work.reach studs from the root:
 --   hose / shampoo: the spray gun is held at the right hand, its nozzle aimed at the head; one green hose
 --     continues the gun's green stub along the floor to the hose reel on the wall (Hall.Props.hose_reel)
---   brush: a floor-scrubber disc (dark top, yellow rim, hub, turning cross bars) of the machine radius on a
---     pole; it spins faster and wobbles while it bites into dirt (setLoad)
+--   brush: the scrub head of the bought set on its pole. Brushes are pushed to and fro, machines turn their pads and
+--     shake under load (setLoad); the ride-on machine also shows its steering wheel
 --   squeegee: the squeegee model on a pole, its lip across the smoothed pull direction
+-- The models come from ReplicatedStorage.CleanSets.<tool id> (tools/map/Tools): one set per bought tool.
 -- While working the character faces the head (AutoRotate off); release() / unequip() give it back.
 -- First person (aim(..., view = camera CFrame)): the tool is a view-model held at a fixed spot below and
 -- right of the camera (squeegee: below the centre), the squeegee blade lies across the view, the body is hidden.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Global = require(ReplicatedStorage.Shared.Config.Global)
 local HosePath = require(ReplicatedStorage.Shared.HosePath)
+local OfferModels = require(script.Parent.Parent.World.OfferModels)
 
 local ToolRig = {}
 ToolRig.__index = ToolRig
 
 local PARK = CFrame.new(0, -500, 0)
-local POLE_COLOR = Color3.fromRGB(205, 205, 210)
-local PAD_COLOR = Color3.fromRGB(38, 52, 92) -- reference video: dark top ...
-local RIM_COLOR = Color3.fromRGB(255, 211, 41) -- ... with a yellow rim
-local HUB_COLOR = Color3.fromRGB(153, 159, 165)
-local SPIN_IDLE, SPIN_LOADED = 8, 30 -- radians per second: on clean carpet / biting into thick dirt
+local SPIN_FREE, SPIN_LOADED = 24, 16 -- radians per second; friction slows the pad under load
 local DIR_SMOOTHING = 10 -- 1/s, squeegee pull direction
--- spray gun model space (assets/blender/tools/scripts/contact_tools.py, export turned 60 deg about X;
--- checked against the mesh vertices): pivot = nozzle outlet
-local GUN_GRIP = Vector3.new(0, 2.40, 2.31) -- middle of the yellow grip
-local GUN_AIM = CFrame.lookAt(Vector3.zero, Vector3.new(0, -0.866, -0.5)) -- -Z = spray direction
-local STUB_END = Vector3.new(0, 2.138, 3.336) -- end of the green hose stub
-local STUB_DIR = Vector3.new(0, -0.243, 0.970)
-local HOSE_COLOR = Color3.fromRGB(33, 143, 57) -- the stub's green in the gun texture (exact pixel match)
+-- water blaster model space (assets/blender/toon/toon.py): pivot = nozzle outlet, sprays along -Z
+local GUN_GRIP = Vector3.new(0, -0.75, 2.75) -- middle of the orange grip
+local GUN_AIM = CFrame.identity
+local STUB_END = Vector3.new(0, -0.14, 4.05) -- end of the green hose stub
+local STUB_DIR = Vector3.new(0, -0.3, 0.954)
+local HOSE_COLOR = Color3.fromRGB(91, 193, 91)
 local HOSE_RADIUS = 0.09 -- the stub's radius
 local HOSE_SEGMENTS = 33 -- pooled; 3 for the curve out of the stub, the rest spread over the route by length
 -- first-person hold points in camera space (x right, y up, -z ahead)
 local VIEW_GRIP = Vector3.new(0.65, -0.72, -1.05) -- spray gun grip and brush pole: bottom right
+local VIEW_GUN = Vector3.new(0.9, -0.85, -1.2)
+local POUR_SEGMENTS = 12
+local WIDEST = 2 -- studs: a larger scrub head would hide the carpet
 local VIEW_POLE = Vector3.new(0.25, -1.0, -0.55) -- squeegee pole: bottom centre
+local VIEW_ARM = Vector3.new(0, -1.5, -2.3) -- arm of the ride-on machine: behind its dashboard
+
+-- on an upright phone the picture is narrow: the hold point moves in until it is just inside the right edge
+local function inView(point: Vector3): Vector3
+	local camera = workspace.CurrentCamera :: Camera
+	local size = camera.ViewportSize
+	local halfWidth = -point.Z * math.tan(math.rad(camera.FieldOfView) / 2) * size.X / math.max(size.Y, 1)
+	return Vector3.new(math.min(point.X, halfWidth * 0.95), point.Y, point.Z)
+end
+
+type Spin = { model: Model, offset: CFrame } -- offset: from the head
+type Brush = { head: Model, spins: { Spin }, handle: Model?, cockpit: Model?, scrubs: boolean, socket: Vector3 }
 
 export type ToolRig = typeof(setmetatable(
 	{} :: {
 		player: Player,
-		tools: Instance?,
+		sets: Instance,
 		folder: Folder,
 		stepId: string?,
 		machineId: string?,
 		model: Model?,
 		modelScale: number,
 		pole: Part,
-		pad: Part, -- the scrubber disc: rim, top, hub, two cross bars
-		padTop: Part,
-		hub: Part,
-		bars: { Part },
+		brush: Brush?,
 		load: number, -- 0..1 how much dirt the disc is loosening right now
 		reel: BasePart?,
 		avoidAt: CFrame?, -- the carpet: the floor run goes around it (half sizes avoidX / avoidZ)
@@ -62,9 +71,15 @@ export type ToolRig = typeof(setmetatable(
 		pull: Vector3, -- smoothed horizontal pull direction (squeegee)
 		lastHead: Vector3?,
 		spin: number,
+		spinSpeed: number,
 		working: boolean,
 		humanoid: Humanoid?,
 		padRadius: number,
+		poleWidth: number,
+		gold: boolean, -- the golden set (shop)
+		cannon: boolean, -- the foam cannon instead of the bucket (shop)
+		tip: number, -- 0 bucket upright .. 1 tipped
+		kick: number, -- recoil of the cannon
 	},
 	ToolRig
 ))
@@ -87,20 +102,12 @@ end
 function ToolRig.new(player: Player): ToolRig
 	local folder = Instance.new("Folder")
 	folder.Name = "ToolRig"
-	local pole = part("Pole", POLE_COLOR, Enum.Material.Metal, folder)
-	pole.Size = Vector3.new(0.12, 0.12, 1)
-	local pad = part("Pad", RIM_COLOR, Enum.Material.SmoothPlastic, folder)
-	pad.Shape = Enum.PartType.Cylinder
-	local padTop = part("PadTop", PAD_COLOR, Enum.Material.SmoothPlastic, folder)
-	padTop.Shape = Enum.PartType.Cylinder
-	local hub = part("Hub", HUB_COLOR, Enum.Material.Metal, folder)
-	hub.Shape = Enum.PartType.Cylinder
-	local bars = {}
-	for k = 1, 2 do bars[k] = part("Bar", Color3.fromRGB(24, 30, 48), Enum.Material.SmoothPlastic, folder) end
+	local pole = part("Pole", Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, folder)
+	pole.Shape = Enum.PartType.Cylinder
 	local hoseParts = {}
 	local segments = HOSE_SEGMENTS
 	for k = 1, 2 * segments - 1 do -- segments, then a ball at every inner joint so bends stay round
-		local p = part("Hose", HOSE_COLOR, Enum.Material.Plastic, folder)
+		local p = part("Hose", HOSE_COLOR, Enum.Material.SmoothPlastic, folder)
 		if k <= segments then
 			p.Shape = Enum.PartType.Cylinder
 		else
@@ -119,17 +126,14 @@ function ToolRig.new(player: Player): ToolRig
 	if not reel then warn("ToolRig: Hall.Props.hose_reel missing, the hose ends on the floor") end
 	return setmetatable({
 		player = player,
-		tools = ReplicatedStorage:WaitForChild("Tools", 10),
+		sets = ReplicatedStorage:WaitForChild("CleanSets"),
 		folder = folder,
 		stepId = nil,
 		machineId = nil,
 		model = nil,
 		modelScale = 1,
 		pole = pole,
-		pad = pad,
-		padTop = padTop,
-		hub = hub,
-		bars = bars,
+		brush = nil,
 		load = 0,
 		reel = reel,
 		avoidAt = nil,
@@ -142,65 +146,33 @@ function ToolRig.new(player: Player): ToolRig
 		pull = Vector3.zAxis,
 		lastHead = nil,
 		spin = 0,
+		spinSpeed = 0,
 		working = false,
 		humanoid = nil,
 		padRadius = 1,
+		poleWidth = 0.16,
+		gold = false,
+		cannon = false,
+		tip = 0,
+		kick = 0,
 	}, ToolRig)
 end
 
-local function modelIdFor(stepId: string, machineId: string?): string
-	if stepId == "hose" then return "sprayGun" end
-	if stepId == "shampoo" then return "soapBucket" end
-	if stepId == "squeegee" then return "squeegee" end
-	return machineId or "toothbrush"
-end
-
--- Takes the step's tool in hand. machineId: the bought tool (brush step). padRadius: machine radius in studs.
-function ToolRig.equip(self: ToolRig, stepId: string, machineId: string?, padRadius: number?)
-	self.padRadius = padRadius or self.padRadius
-	if stepId == "brush" then -- the scrubber disc is built from parts; the bought machine's look comes later
-		if self.stepId ~= "brush" then self:unequip() end
-		self.stepId, self.machineId = stepId, machineId
-		return
-	end
-	local modelId = modelIdFor(stepId, machineId)
-	if self.model and modelIdFor(self.stepId or "", self.machineId) == modelId then
-		self.stepId, self.machineId = stepId, machineId
-		return
-	end
+-- Takes the step's tool in hand. setId: the bought tool. padRadius: radius of the scrub head, squeegee: half its width (studs).
+function ToolRig.equip(self: ToolRig, stepId: string, setId: string, padRadius: number)
 	self:unequip()
-	self.stepId, self.machineId = stepId, machineId
-	if stepId == "shampoo" then
-		local bucket = Instance.new("Model")
-		bucket.Name = "SoapBucket"
-		local base = part("Base", Color3.fromRGB(48, 96, 114), Enum.Material.SmoothPlastic, bucket)
-		base.Shape = Enum.PartType.Cylinder
-		base.Size = Vector3.new(0.08, 0.55, 0.55)
-		base.CFrame = CFrame.new(0, -0.3, 0) * CFrame.Angles(0, 0, math.pi / 2)
-		for index = 0, 15 do
-			local wall = part("Wall", base.Color, base.Material, bucket)
-			wall.Size = Vector3.new(0.13, 0.59, 0.055)
-			wall.CFrame = CFrame.Angles(0, index * math.pi / 8, 0) * CFrame.new(0, 0, -0.29)
-		end
-		local liquid = part("GreenSoap", Color3.fromRGB(65, 216, 32), Enum.Material.SmoothPlastic, bucket)
-		liquid.Shape = Enum.PartType.Cylinder
-		liquid.Size = Vector3.new(0.04, 0.53, 0.53)
-		liquid.CFrame = CFrame.new(0, 0.17, 0) * CFrame.Angles(0, 0, math.pi / 2)
-		for i = 1, 4 do
-			local ribbon = part(`Pour{i}`, liquid.Color, liquid.Material, bucket)
-			ribbon.Transparency = 1
-		end
-		bucket.WorldPivot = CFrame.identity
-		bucket.Parent = self.folder
-		self.model = bucket
+	self.stepId, self.machineId, self.padRadius = stepId, setId, padRadius
+	local set = self.sets:FindFirstChild(setId)
+	local cannon = stepId == "shampoo" and self.cannon
+	local source = if cannon then OfferModels.foamCannon() else set and set:FindFirstChild(stepId)
+	if not set or not source or not source:IsA("Model") then
+		warn("ToolRig: tool model missing:", setId, stepId)
 		return
 	end
-	local source = self.tools and (self.tools:FindFirstChild(modelId) or self.tools:FindFirstChild("toothbrush"))
-	if not source or not source:IsA("Model") then
-		warn("ToolRig: tool model missing:", modelId)
-		return
-	end
-	local clone = source:Clone()
+	self.pole.Color = if self.gold then OfferModels.gold else set:GetAttribute("PoleColor") :: Color3
+	self.tip, self.kick = 0, 0
+	self.poleWidth = math.min(set:GetAttribute("PoleWidth") :: number, if stepId == "brush" then 1 else 0.18) -- only the machine has a thick arm
+	local clone = if cannon then source else source:Clone()
 	for _, d in clone:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -210,11 +182,38 @@ function ToolRig.equip(self: ToolRig, stepId: string, machineId: string?, padRad
 			d.CastShadow = false
 		end
 	end
-	local scale = if stepId == "hose" or stepId == "shampoo" then 0.55 else 1
+	if self.gold then OfferModels.gild(clone) end
+	if stepId == "brush" then
+		local head = clone:FindFirstChild("Head") :: Model
+		head:ScaleTo(math.min(padRadius, WIDEST)) -- beyond that the foam around it shows how far it reaches
+		local spins: { Spin } = {}
+		for _, d in head:GetChildren() do
+			if d.Name == "Spin" and d:IsA("Model") then
+				table.insert(spins, { model = d, offset = head:GetPivot():ToObjectSpace(d:GetPivot()) })
+			end
+		end
+		self.brush = {
+			head = head, spins = spins, handle = clone:FindFirstChild("Handle") :: Model?, cockpit = clone:FindFirstChild("Cockpit") :: Model?,
+			scrubs = clone:GetAttribute("Scrubs") == true, socket = clone:GetAttribute("Socket") :: Vector3,
+		}
+		self.model = clone
+		self:_parkBrush()
+		clone.Parent = self.folder
+		return
+	end
+	if stepId == "shampoo" and not cannon then
+		local liquid = part("Soap", if self.gold then Color3.fromRGB(255, 205, 84) else clone:GetAttribute("Soap") :: Color3, Enum.Material.SmoothPlastic, clone)
+		liquid.Shape = Enum.PartType.Cylinder
+		for i = 1, POUR_SEGMENTS do
+			local blob = part(`Pour{i}`, liquid.Color, liquid.Material, clone)
+			blob.Shape = Enum.PartType.Cylinder
+			blob.Transparency = 1
+		end
+	end
+	local scale = clone:GetAttribute("Scale") :: number? or 1
 	if stepId == "squeegee" then
 		local footprint = clone:GetAttribute("FootprintLength")
-		local width = 2 * Global.squeegee.halfWidth * Global.carpet.width / Global.carpet.simW
-		scale = width / (if type(footprint) == "number" then footprint else 3.8)
+		scale = 2 * padRadius / (if type(footprint) == "number" then footprint else 3.8)
 	end
 	clone:ScaleTo(math.max(0.05, scale))
 	self.modelScale = scale
@@ -236,22 +235,25 @@ function ToolRig.unequip(self: ToolRig)
 	self:release()
 	if self.model then
 		self.model:Destroy()
-		self.model = nil
+		self.model, self.brush = nil, nil
 	end
 	self.stepId, self.machineId = nil, nil
 	self.head = nil
 	self.lastHead = nil
+	self.load, self.spinSpeed = 0, 0
 	self.pole.CFrame = PARK
-	self:_parkDisc()
 	self:_hideHose()
 end
 
-function ToolRig._parkDisc(self: ToolRig)
-	if self.pad.Position.Y < -100 then return end
-	for _, p in { self.pad, self.padTop, self.hub, self.bars[1], self.bars[2] } do p.CFrame = PARK end
+function ToolRig._parkBrush(self: ToolRig)
+	local brush = self.brush
+	if not brush then return end
+	brush.head:PivotTo(PARK)
+	if brush.handle then brush.handle:PivotTo(PARK) end
+	if brush.cockpit then brush.cockpit:PivotTo(PARK) end
 end
 
--- How hard the disc is working (0..1, dirt loosened): it spins faster and the handle wobbles.
+-- How hard the brush is working (0..1, dirt loosened): drag slows it and shakes the motor.
 function ToolRig.setLoad(self: ToolRig, load: number)
 	self.load = math.clamp(load, 0, 1)
 end
@@ -384,27 +386,27 @@ end
 -- surfaceY: the visible surface height under a point (carpet with crust, or the floor).
 -- working: the button is held (spins the machine, turns the character in third person).
 -- view: the camera CFrame in first person (the tool is held as a view-model), nil in third person.
-function ToolRig.aim(self: ToolRig, worldHit: Vector3?, surfaceY: ((Vector3) -> number)?, working: boolean?, dt: number?, view: CFrame?, poured: number?)
+function ToolRig.aim(self: ToolRig, worldHit: Vector3?, surfaceY: ((Vector3) -> number)?, working: boolean?, dt: number?, view: CFrame?)
 	local root, humanoid, handPos = characterParts(self)
 	if view then
-		handPos = view:PointToWorldSpace(if self.stepId == "squeegee" then VIEW_POLE else VIEW_GRIP)
+		handPos = view:PointToWorldSpace(inView(if self.stepId == "squeegee" then VIEW_POLE elseif self.brush and self.brush.cockpit then VIEW_ARM elseif self.stepId == "hose" or self.stepId == "shampoo" and self.cannon then VIEW_GUN else VIEW_GRIP))
 	end
 	local behind = if root then root.Position - Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit * 1.2 else Vector3.zero
 	local model = self.model
 	local stepId = self.stepId
 	local holdsGun = stepId == "hose"
-	if not worldHit or not root or not stepId or (not model and stepId ~= "brush") then
+	if not worldHit or not root or not stepId or not model then
 		self.head = nil
 		self.lastHead = nil
 		self:release()
 		self.pole.CFrame = PARK
-		self:_parkDisc()
+		self:_parkBrush()
 		if model and holdsGun and root and handPos then -- no pointer (touch released): the gun stays in hand
 			local pivot = gunPivot(handPos, root.Position + root.CFrame.LookVector * 6 - Vector3.yAxis * 3, self.modelScale, root.CFrame.LookVector)
 			model:PivotTo(pivot)
 			self:_layHose(pivot, surfaceY, behind)
 		else
-			if model then model:PivotTo(PARK) end
+			if model and not self.brush then model:PivotTo(PARK) end
 			self:_hideHose()
 		end
 		return
@@ -433,33 +435,54 @@ function ToolRig.aim(self: ToolRig, worldHit: Vector3?, surfaceY: ((Vector3) -> 
 	self.head = head
 
 	local hand = handPos or root.Position + Vector3.yAxis
-	if stepId ~= "brush" then self:_parkDisc() end
-	if stepId == "shampoo" and model then
-		local fill = math.clamp(poured or 0, 0, 1)
-		local tipping = if working then math.clamp(fill * 5 + 0.18, 0, 1) else 0
+	local brush = self.brush
+	if stepId == "shampoo" and self.cannon then
+		self.kick *= math.exp(-step * 9)
+		model:PivotTo(CFrame.lookAt(hand, head) * CFrame.new(0, 0, self.kick * 0.7) * CFrame.Angles(self.kick * 0.35, 0, 0))
+		self.pole.CFrame = PARK
+		return
+	end
+	if stepId == "shampoo" then
+		-- tipped as long as the button is held: one stream without a break
+		self.tip = math.clamp(self.tip + (if working then step / 0.12 else -step / 0.16), 0, 1)
+		local tipping, flow = self.tip, math.clamp((self.tip - 0.55) / 0.45, 0, 1)
+		local fill = 0.18 + 0.03 * math.sin(os.clock() * 9)
 		local facing = if flat.Magnitude > 0.01 then flat.Unit else root.CFrame.LookVector
 		local pivot = CFrame.lookAt(hand, hand + facing) * CFrame.Angles(-1.25 * tipping, 0, 0)
 		model:PivotTo(pivot)
-		local liquid = model:FindFirstChild("GreenSoap") :: BasePart
-		liquid.CFrame = pivot * CFrame.new(0, 0.17 - fill * 0.44, 0) * CFrame.Angles(0, 0, math.pi / 2)
-		local lip = pivot:PointToWorldSpace(Vector3.new(0, 0.29, -0.28))
-		local previous = lip
-		for i = 1, 4 do
-			local ribbon = model:FindFirstChild(`Pour{i}`) :: BasePart
-			ribbon.Transparency = if working then 0.22 + 0.22 * fill else 1
-			if working then
-				local t = i / 4
-				local point = lip:Lerp(head, t) + Vector3.yAxis * (math.max(0.58, 0.25 * (head - lip).Magnitude) * t * (1 - t)) -- higher arc for a longer throw
-				local width = (0.24 - 0.13 * t) * (1 - 0.62 * fill)
-				ribbon.Size = Vector3.new(width, 0.06, math.max(0.04, (point - previous).Magnitude + 0.025))
-				ribbon.CFrame = CFrame.lookAt((point + previous) / 2, point)
-				previous = point
+		local liquid = model:FindFirstChild("Soap") :: BasePart
+		local width = (0.55 - 0.12 * fill) * self.modelScale
+		liquid.Size = Vector3.new(0.045, width, width)
+		liquid.Transparency = if fill >= 0.98 then 1 else 0
+		liquid.CFrame = pivot * CFrame.new(0, (0.22 - fill * 0.45) * self.modelScale, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		local lip = pivot:PointToWorldSpace(Vector3.new(0, 0.31, -0.29) * self.modelScale)
+		-- a connected stream; let go, it breaks off at the lip and the rest falls
+		local front = if working then flow else 1
+		local tail = if working then 0 else 1 - flow
+		local rise = math.clamp((head - lip).Magnitude * 0.12, 0.32, 1.15)
+		local function onArc(t: number): Vector3
+			return lip:Lerp(head, t) + Vector3.yAxis * (4 * rise * t * (1 - t))
+		end
+		local a = onArc(tail)
+		for i = 1, POUR_SEGMENTS do
+			local segment = model:FindFirstChild(`Pour{i}`) :: BasePart
+			local t = tail + (front - tail) * i / POUR_SEGMENTS
+			local b = onArc(t)
+			local length = (b - a).Magnitude
+			if flow > 0 and length > 0.001 then
+				local diameter = (0.22 - 0.075 * t) * (1 + 0.08 * math.sin(t * 11 - os.clock() * 26))
+				segment.Transparency = 0.07
+				segment.Size = Vector3.new(length + diameter * 0.18, diameter, diameter)
+				segment.CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0)
+			else
+				segment.Transparency = 1
 			end
+			a = b
 		end
 		self.pole.CFrame = PARK
 		return
 	end
-	if holdsGun and model then
+	if holdsGun then
 		local pivot = gunPivot(hand, head, self.modelScale, root.CFrame.LookVector)
 		model:PivotTo(pivot)
 		self:_layHose(pivot, surfaceY, behind)
@@ -467,36 +490,38 @@ function ToolRig.aim(self: ToolRig, worldHit: Vector3?, surfaceY: ((Vector3) -> 
 	else
 		self:_hideHose()
 		local top: Vector3
-		if stepId == "brush" then
+		if brush then
 			local load = if working then self.load else 0
-			if working then self.spin += step * (SPIN_IDLE + (SPIN_LOADED - SPIN_IDLE) * load) end
+			local targetSpeed = if working then SPIN_FREE + (SPIN_LOADED - SPIN_FREE) * load else 0
+			self.spinSpeed += (targetSpeed - self.spinSpeed) * (1 - math.exp(-step * (if working then 18 else 11)))
+			self.spin = (self.spin + step * self.spinSpeed) % (2 * math.pi)
 			local r = self.padRadius
-			-- a little shake while it bites into dirt
-			local t = os.clock()
-			local shake = Vector3.new(math.sin(t * 53), 0, math.cos(t * 47)) * 0.035 * load
-			local base = head + shake
-			local turn = CFrame.Angles(0, self.spin, 0)
-			local upright = CFrame.Angles(0, 0, math.pi / 2) -- cylinder axis (X) up
-			self.pad.Size = Vector3.new(0.1, 2 * r, 2 * r)
-			self.pad.CFrame = CFrame.new(base + Vector3.yAxis * 0.05) * upright
-			self.padTop.Size = Vector3.new(0.16, 1.84 * r, 1.84 * r)
-			self.padTop.CFrame = CFrame.new(base + Vector3.yAxis * 0.13) * upright
-			self.hub.Size = Vector3.new(0.3, 0.36, 0.36)
-			self.hub.CFrame = CFrame.new(base + Vector3.yAxis * 0.3) * upright
-			for k, bar in self.bars do
-				bar.Size = Vector3.new(1.6 * r, 0.05, 0.14)
-				bar.CFrame = CFrame.new(base + Vector3.yAxis * 0.235) * turn * CFrame.Angles(0, (k - 1) * math.pi / 2, 0)
+			local speed = math.clamp(self.spinSpeed / SPIN_LOADED, 0, 1)
+			local facing = if self.pull.Magnitude > 0.1 then self.pull else Vector3.zAxis
+			-- a brush is pushed to and fro and rocks with it; a machine digs in, wobbles and shakes with the load
+			local at, tilt = head, CFrame.identity
+			if brush.scrubs then
+				at += facing * (math.sin(self.spin) * 0.3 * r * speed)
+				tilt = CFrame.Angles(math.cos(self.spin) * 0.09 * speed, 0, 0)
+			else
+				at += Vector3.new(math.sin(self.spin * 3), math.abs(math.sin(self.spin * 2)), math.cos(self.spin * 3)) * (0.03 * r * (0.3 * speed + load))
+				tilt = CFrame.Angles(math.sin(self.spin * 0.5) * 0.035 * speed, 0, math.cos(self.spin * 0.5) * 0.035 * speed)
 			end
-			top = base + Vector3.yAxis * 0.45
+			local frame = CFrame.lookAt(at, at - facing) * tilt
+			brush.head:PivotTo(frame)
+			for i, spin in brush.spins do -- neighbouring pads turn against each other
+				spin.model:PivotTo(frame * CFrame.new(spin.offset.Position) * CFrame.Angles(0, if i % 2 == 0 then -self.spin else self.spin, 0) * spin.offset.Rotation)
+			end
+			top = frame:PointToWorldSpace(brush.socket * r)
+			if brush.handle and (top - hand).Magnitude > 0.01 then brush.handle:PivotTo(CFrame.lookAt(hand, top)) end
+			if brush.cockpit then brush.cockpit:PivotTo(if view then view else PARK) end
 		else -- squeegee: +Z along the pull, lip across it
-			if model then model:PivotTo(CFrame.lookAt(head, head - self.pull)) end
-			top = head + Vector3.yAxis * 0.25
+			model:PivotTo(CFrame.lookAt(head, head - self.pull))
+			top = head + Vector3.yAxis * 0.95 * self.modelScale
 		end
 		local length = (hand - top).Magnitude
-		self.pole.Color = POLE_COLOR
-		self.pole.Material = Enum.Material.Metal
-		self.pole.Size = Vector3.new(0.12, 0.12, math.max(0.1, length))
-		self.pole.CFrame = CFrame.lookAt((hand + top) / 2, top)
+		self.pole.Size = Vector3.new(math.max(0.1, length), self.poleWidth, self.poleWidth)
+		self.pole.CFrame = CFrame.lookAt((hand + top) / 2, top) * CFrame.Angles(0, math.pi / 2, 0) -- cylinder axis is X
 	end
 	-- face the head while working (first person: the camera already turns the character)
 	if working and humanoid and not view then
@@ -522,6 +547,14 @@ function ToolRig.release(self: ToolRig)
 	end
 end
 
+-- the stream of the bucket has reached the carpet
+function ToolRig.flowing(self: ToolRig): boolean
+	return self.tip >= 1
+end
+function ToolRig.recoil(self: ToolRig)
+	self.kick = 1
+end
+
 function ToolRig.headPosition(self: ToolRig): Vector3?
 	return self.head
 end
@@ -534,7 +567,8 @@ end
 
 -- The spray gun's nozzle (attachment "Nozzle"), if the held model has one.
 function ToolRig.nozzle(self: ToolRig): Attachment?
-	local found = self.model and self.model:FindFirstChild("Nozzle", true)
+	local primary = self.model and self.model.PrimaryPart
+	local found = primary and primary:FindFirstChild("Nozzle")
 	return if found and found:IsA("Attachment") then found else nil
 end
 

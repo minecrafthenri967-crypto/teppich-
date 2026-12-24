@@ -1,33 +1,37 @@
 --!strict
 -- CarpetFlow: the whole carpet loop of the physics prototype (spec 10f), one carpet per player station:
--- unroll -> hose -> shampoo -> brush -> squeegee -> roll up (CarpetDone(stars)) -> fetch the next dirty carpet from the carpet mountain (E) and carry it back.
+-- Unroll, clean, roll up; then the next roll of the batch. When all are clean they are carried to the payout stand together.
 -- The player walks freely; near the carpet the step's tool is in hand and holding the button (or a touch
--- that is not on the UI) works where the pointer hits. CarpetSim holds the material, CarpetMesh/CarpetPaint
--- show it, FoamProps the 3D foam/wave/clumps, ToolRig the tool, StepFx/StepHud/Rituals the rest.
+-- that is not on the UI) works where the pointer hits. CarpetSim holds the material.
+-- CarpetView renders its changing surface and ToolRig places the active tool.
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
-local Tweens = game:GetService("TweenService")
-local Debris = game:GetService("Debris")
+local ContentProvider = game:GetService("ContentProvider")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 local Global = require(Shared.Config.Global)
-local Format = require(Shared.Format)
+local CarpetCatalog = require(Shared.Config.CarpetCatalog)
 local Texts = require(Shared.Texts)
 local Economy = require(Shared.Economy)
+local Extras = require(Shared.Config.Extras)
 local CarpetSim = require(Shared.CarpetSim)
+local CarpetShape = require(Shared.CarpetShape)
 local CarpetCarry = require(Shared.CarpetCarry)
-local CarpetMesh = require(script.Parent.CarpetMesh)
-local CarpetPaint = require(script.Parent.CarpetPaint)
-local FoamProps = require(script.Parent.FoamProps)
+local CarpetRoll = require(Shared.CarpetRoll)
+local CarpetView = require(script.Parent.CarpetView)
+local CarryView = require(script.Parent.CarryView)
 local ToolRig = require(script.Parent.ToolRig)
 local Wipe = script.Parent.Parent.Wipe
 local StepFx = require(Wipe.StepFx)
-local Rituals = require(Wipe.Rituals)
+local Sfx = require(Wipe.Sfx)
 local StepHud = require(script.Parent.Parent.Hud.StepHud)
-local Style = require(script.Parent.Parent.Hud.Style)
+local ComboView = require(script.Parent.Parent.Hud.ComboView)
+local Hud = require(script.Parent.Parent.Hud.Hud)
+local Ui = require(script.Parent.Parent.Hud.Ui)
+local Juice = require(script.Parent.Parent.Hud.Juice)
 
 local CarpetFlow = {}
 
@@ -52,25 +56,17 @@ function CarpetFlow.start()
 	Net.get("State").OnClientEvent:Connect(function(state) snapshot = state end)
 	local station = findStation(player)
 	local anchor = station:WaitForChild("Carpet") :: BasePart
-	local drop = workspace.Hall:WaitForChild("PileDrop") :: BasePart
 	local seed = tonumber(string.match(station.Name, "%d+")) or 1
 
 	local sim = CarpetSim.new(CFG.simW, CFG.simH, seed)
-	local mesh = CarpetMesh.new(anchor, seed)
-	mesh:setRoll(0)
-	mesh:part().LocalTransparencyModifier = 1 -- the station starts empty: carpets come from the mountain
-	local paint = CarpetPaint.new(sim, Global.images.carpetClean, Global.images.dirtCrust, Global.images.foam)
-	paint:attach(mesh)
-	paint:flush(true)
-	local props = FoamProps.new(mesh)
+	local view = CarpetView.new(anchor, nil, sim) -- the station starts empty: carpets come from the mountain
+	local mudAmount, lastSplash = 0, 0
+	local mudOrigin = Vector3.zero
+	local hoseLoad = 0
 	local rig = ToolRig.new(player)
-	rig:avoid(mesh.origin, CFG.width / 2 + 0.6, CFG.depth / 2 + 0.6) -- the hose runs around the carpet, not across it
+	rig:avoid(view.origin, CFG.width / 2 + 0.6, CFG.depth / 2 + 0.6) -- the hose runs around the carpet, not across it
 	local fx = StepFx.new(anchor)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "CarpetGui"
-	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
-	gui.Parent = player:WaitForChild("PlayerGui")
+	local gui = Hud.getControls()
 	local hud = StepHud.new(gui)
 	local done = Net.get("CarpetDone")
 
@@ -86,7 +82,7 @@ function CarpetFlow.start()
 	local dot = Instance.new("Frame")
 	dot.AnchorPoint = Vector2.new(0.5, 0.5)
 	dot.Position = UDim2.fromScale(0.5, 0.5)
-	dot.Size = UDim2.fromOffset(4, 4)
+	dot.Size = UDim2.fromOffset(8, 8)
 	dot.BackgroundColor3 = Color3.new(1, 1, 1)
 	dot.BorderSizePixel = 0
 	dot.Parent = aimGui
@@ -94,9 +90,12 @@ function CarpetFlow.start()
 	round.CornerRadius = UDim.new(1, 0)
 	round.Parent = dot
 	local outline = Instance.new("UIStroke")
-	outline.Thickness = 1
-	outline.Transparency = 0.35
+	outline.Thickness = 2
+	outline.Color = Ui.ink
+	outline.Transparency = 0.15
 	outline.Parent = dot
+	local showCombo = ComboView.new(aimGui)
+	local carryView = CarryView.new(player)
 	local cursorRelease = Instance.new("TextButton")
 cursorRelease.Name = "CursorRelease"
 cursorRelease.BackgroundTransparency = 1
@@ -105,10 +104,6 @@ cursorRelease.Size = UDim2.fromOffset(1, 1)
 cursorRelease.Modal = true
 cursorRelease.Visible = false
 cursorRelease.Parent = gui
-	local cursorHint = Style.label(gui, Texts.carpet_cursorLocked, UDim2.new(1, -14, 1, -10), UDim2.fromOffset(240, 22), 18)
-	cursorHint.AnchorPoint = Vector2.new(1, 1)
-	cursorHint.TextXAlignment = Enum.TextXAlignment.Right
-	cursorHint.Visible = false
 	local controls = Instance.new("InputContext")
 	controls.Name = "CarpetControls"
 	local function inputAction(name: string, keys: { Enum.KeyCode }, button: GuiButton?): InputAction
@@ -133,14 +128,12 @@ cursorRelease.Parent = gui
 	local CARRY = Global.carry
 	local pickupEvent = Net.get("CarpetPickup")
 	local placedEvent = Net.get("CarpetPlaced")
-	local carryPrompt = Style.button(gui, "", UDim2.new(0.5, 0, 0.62, 0), UDim2.fromOffset(240, 50), 24)
+	local prompt = Ui.button(gui, UDim2.new(0.5, 0, 0.66, 0), UDim2.fromOffset(380, 88), "green", "", "collection", 34)
+	local carryPrompt = prompt.button
 	carryPrompt.Name = "CarryPrompt"
 	carryPrompt.AnchorPoint = Vector2.new(0.5, 0.5)
 	carryPrompt.Visible = false
-	local carryCaption = carryPrompt:WaitForChild("Caption") :: TextLabel
-	local carryStatus = Style.label(gui, "", UDim2.new(0.5, 0, 1, -24), UDim2.new(1, -32, 0, 30), 24)
-	carryStatus.Name = "CarryStatus"
-	carryStatus.AnchorPoint = Vector2.new(0.5, 1)
+	local carryCaption = prompt.caption :: TextLabel
 	-- one E for everything at the carpet: pick up at the mountain, unroll at the station, roll up when clean
 	local interactAction = inputAction("Interact", { Enum.KeyCode.E, Enum.KeyCode.ButtonX }, hud.rollUp)
 	local promptBinding = Instance.new("InputBinding")
@@ -148,33 +141,41 @@ cursorRelease.Parent = gui
 	promptBinding.Parent = interactAction
 	controls.Parent = game:GetService("ReplicatedStorage")
 
-	local origin = mesh.origin
-	local topY = mesh:worldAt(0.5, 0.5).Y
+	local origin = view.origin
+	local topY = view:worldAt(0.5, 0.5).Y
 	local stepIndex = 1
 	local phase: "empty" | "unrolling" | "working" | "rolling" = "empty"
 	local holding: InputObject? = nil
 	local equippedKey = ""
 	local hudShown = false
 	local carryVolume, carryGrime = 0, 0 -- squeegee wave
-	local lastUV: Vector2? = nil -- squeegee lip on the carpet last frame
+	local lastUV: Vector2? = nil -- previous contact on the carpet for swept tool strokes
 	local lastOnCarpet: Vector3? = nil
 	local brushLoad = 0 -- smoothed 0..1: how much dirt the machine is loosening (spin, wobble, sound, splatter)
 	local lastPop = 0
-	local pourTime = 0
-	local progressAt = 0
+	local equippedSize = 0
+	local CANNON_SECONDS = 0.4
+	local shotAt: number? = nil -- the foam cannon was fired
+	-- the combo (Extras.combo): level, how far the next one is, the best share of the running step and when it last grew
+	local combo, comboFill, comboShare, comboSeen = 1, 0, 0, os.clock()
+	local findAt: Vector2? = nil -- where the carpet still hides something
+	local progressAt, wetTime = 0, 0
 	local stars = 0
 	local bestClean = 0
+	local bestProcess = 0
 	local lastProgress = os.clock()
 	local missedShown = false
 	local started = os.clock()
-	local awaitingReward = false
-	local awaitingSince = 0
 
 	local function step(): Types.StepDef
 		return Global.steps[stepIndex]
 	end
-	local function machineCells(): number
-		return Economy.machineCells(if snapshot then snapshot.brushRadius else 8)
+	local function owns(pass: string): boolean
+		return player:GetAttribute("Pass_" .. pass) == true
+	end
+	-- what the device of a step reaches (radius, squeegee: half its width), in sim cells
+	local function cells(stepId: string): number
+		return (if snapshot then (snapshot.reach :: any)[stepId] else 10) * Extras.comboMult(combo)
 	end
 	local function root(): BasePart?
 		local character = player.Character
@@ -196,16 +197,25 @@ cursorRelease.Parent = gui
 		if not r or typeof(point) ~= "Vector3" then return math.huge end
 		return CarpetCarry.rectDistance(CFrame.new(point), 0, 0, r.Position)
 	end
-	local function setBodyHidden(hidden: boolean)
-		local character = player.Character
-		if not character then return end
+	-- Everything of the own body is invisible in first person, also the rolls on it (CarryView shows them). Only the flying
+	-- carpet under the feet stays.
+	-- The parts are remembered, because the default camera scripts write the value, too, and this runs every frame.
+	local bodyParts: { [Instance]: boolean } = {}
+	local function isBody(d: Instance): boolean
+		return (d:IsA("BasePart") or d:IsA("Decal")) and d:FindFirstAncestor("FlyingRug") == nil
+	end
+	local function rememberBody(character: Model)
+		table.clear(bodyParts)
 		for _, d in character:GetDescendants() do
-			-- the carried roll stays visible: in first person its front end peeks into the bottom of the view
-			if d:IsA("BasePart") or d:IsA("Decal") then
-				local roll = d.Name == "CarriedCarpet" or (d.Parent ~= nil and d.Parent.Name == "CarriedCarpet")
-				d.LocalTransparencyModifier = if hidden and not roll then 1 else 0
-			end
+			if isBody(d) then bodyParts[d] = true end
 		end
+		character.DescendantAdded:Connect(function(d) if isBody(d) then bodyParts[d] = true end end)
+		character.DescendantRemoving:Connect(function(d) bodyParts[d] = nil end)
+	end
+	player.CharacterAdded:Connect(rememberBody)
+	if player.Character then rememberBody(player.Character) end
+	local function hideBody()
+		for d in bodyParts do (d :: any).LocalTransparencyModifier = 1 end
 	end
 	local function setFirstPerson()
         fpActive = true
@@ -215,18 +225,12 @@ cursorRelease.Parent = gui
         cursorFree = free
         cursorRelease.Visible = free
 		dot.Visible = not free
-        cursorHint.Text = if free then Texts.carpet_cursorFree else Texts.carpet_cursorLocked
     end
     freeCursorAction.Pressed:Connect(function() releaseCursor(not cursorFree) end) -- Ctrl toggles lock / free
     UIS.WindowFocusReleased:Connect(function() releaseCursor(false) end)
     -- the visible surface height at a point: crust on the carpet, the floor next to it
 	local function surfaceY(p: Vector3): number
-		local uv = mesh:uvAt(p)
-		if not uv then return origin.Position.Y end
-		return topY + mesh:liftAt(uv.X, uv.Y)
-	end
-	local function surfacePoint(u: number, v: number): Vector3
-		return mesh:worldAt(u, v) + Vector3.yAxis * mesh:liftAt(u, v)
+		return if view:uvAt(p) then topY else origin.Position.Y
 	end
 	-- aim ray on the carpet plane (also off the carpet, so the head can leave it); nil without an aim.
 	-- First person: the screen centre (aim by looking); with the cursor freed or in third person: the pointer.
@@ -251,16 +255,29 @@ cursorRelease.Parent = gui
 		return ray.Origin + ray.Direction * t
 	end
 
-	-- Stops working: a carried wave stays as a pile where it was let go (back into the sim), loops stop.
+	local function drain(blade: Vector3)
+		if carryVolume > 0 then view:dump(blade) end
+		carryVolume, carryGrime = 0, 0
+		sim.carryFoam, sim.carryGrime = 0, 0
+	end
+
+	-- Let the wave drain once the rug can be rolled up. Otherwise only the small amount
+	-- still clinging to the lip falls back, never the entire volume of all previous passes.
 	local function stopWork()
 		if carryVolume > 0 and lastUV and lastOnCarpet then
-			props:pile(lastOnCarpet, carryVolume, carryGrime / (carryVolume + carryGrime))
-			sim:dropFoam(lastUV.X, lastUV.Y, carryVolume, carryGrime)
+			if phase == "working" and sim:share("clean") < Global.rollUpAt then
+				local retained = math.min(carryVolume, 6)
+				sim:dropFoam(lastUV.X, lastUV.Y, retained, carryGrime * retained / carryVolume)
+			else
+				drain(rig:bladeDirection() or Vector3.xAxis)
+			end
 		end
-		props:wave(Vector3.zero, Vector3.xAxis, 0)
+		view:wave(Vector3.zero, Vector3.xAxis, 0, 0)
 		carryVolume, carryGrime = 0, 0
 		lastUV, lastOnCarpet = nil, nil
-		mesh:dent(nil)
+		mudAmount, hoseLoad, mudOrigin = 0, 0, Vector3.zero
+		brushLoad = 0
+		rig:setLoad(0)
 		fx:release()
 		rig:release()
 	end
@@ -274,30 +291,45 @@ cursorRelease.Parent = gui
 
 	local tryUnroll: () -> ()
 	local function finish()
-		if phase ~= "working" then return end
+		if phase ~= "working" or (snapshot and snapshot.finished) then return end
 		phase = "rolling"
+		hud:setProgress(1)
 		local earned = Economy.starsFor(sim:share("clean"))
+		if earned == 3 then
+			Hud.praise("PERFEKT!", Ui.colors.yellow[3])
+			Juice.confetti(24)
+		end
+		fx:glitter(false)
+		Sfx.play("allClean", 0.5, 1)
 		putAway()
+		view:clearResidue()
 		fx:showMissed({})
 		hud:showRollUp(false)
 		task.spawn(function()
-			-- too early for the server: hold the carpet until the minimum time is over, never drop it
-			while awaitingReward or os.clock() - started < (if snapshot then snapshot.minWipeSeconds else 0) do
+			local index = player:GetAttribute("CarpetIndex")
+			local function waiting(): boolean -- the server has not answered yet
+				return player:GetAttribute("CarpetState") == "placed" and player:GetAttribute("CarpetIndex") == index
+			end
+			view:rollUp(Global.rollUpSeconds)
+			-- too early for the server: the roll lies there until the minimum time is over
+			while os.clock() - started < (if snapshot then snapshot.minWipeSeconds else 0) + 0.1 do
 				task.wait(0.05)
 			end
-			awaitingReward = true
-			awaitingSince = os.clock()
-			done:FireServer(earned)
-			props:clear()
-			Rituals.rollUp(mesh, drop, Global.ritualSeconds / 2)
-			sim:reset()
-			paint:reset()
-			paint:flush(true)
+			done:FireServer(earned, combo)
+			local deadline = os.clock() + 3
+			while waiting() and os.clock() < deadline do
+				task.wait()
+			end
+			if waiting() then
+				view:unroll(Global.unrollSeconds)
+				phase = "working"
+				hud:setProgress(bestProcess)
+				return
+			end
 			stepIndex, stars, bestClean, missedShown = 1, 0, 0, false
 			hud:setStep(1)
-			hud:setCoverage(0)
 			hud:setStars(0)
-			phase = "empty" -- the next dirty carpet has to be fetched from the mountain
+			phase = "empty" -- the next roll of the batch, or a new batch from the mountain
 			tryUnroll()
 		end)
 	end
@@ -305,23 +337,99 @@ cursorRelease.Parent = gui
 	tryUnroll = function()
 		if phase ~= "empty" or player:GetAttribute("CarpetState") ~= "placed" then return end
 		phase = "unrolling"
+		bestProcess, shotAt, comboShare = 0, nil, 0
+		hud:setProgress(0)
 		task.spawn(function()
-			Rituals.unroll(mesh, Global.ritualSeconds / 2)
-			props:spawnClumps(mesh, sim)
+			local variant = player:GetAttribute("CarpetVariant")
+			local entry = if type(variant) == "number" then CarpetCatalog[variant] else nil
+			view:destroy()
+			local shapeSeed = if entry then 1000 + variant else seed
+			sim = CarpetSim.new(CFG.simW, CFG.simH, shapeSeed)
+			view = CarpetView.new(anchor, if entry then variant :: number else nil, sim)
+			findAt = if player:GetAttribute("CarpetFind") then sim:randomSpot() else nil
+			mudAmount = 0
+			view:unroll(Global.unrollSeconds)
 			started = os.clock()
+			comboSeen = started
 			phase = "working"
+			if player:GetAttribute("CarpetState") == "placed" then hud:setProgress(0) end
 		end)
 	end
-	player:GetAttributeChangedSignal("CarpetState"):Connect(tryUnroll)
+	-- Loading just the carried design on the walk to the hall prevents the white flash
+	-- when the rug reaches the belt or the floor. Never block interaction on the network.
+	local function warmDesign()
+		local variant = player:GetAttribute("CarpetVariant")
+		local entry = if type(variant) == "number" then CarpetCatalog[variant] else nil
+		local models = game.ReplicatedStorage:FindFirstChild("RugModels")
+		local model = if entry and models then models:FindFirstChild(entry.name) else nil
+		if not model or not model:IsA("Model") then return end
+		local part = model.PrimaryPart
+		if part and part:IsA("MeshPart") then
+			-- Preload with typed instances. Raw IDs may be requested as the wrong asset type.
+			local mesh = part:Clone()
+			mesh:ClearAllChildren()
+			local image = Instance.new("ImageLabel")
+			image.Image = part.TextureID
+			mesh.TextureID = ""
+			pcall(function() ContentProvider:PreloadAsync({ mesh, image }) end)
+			mesh:Destroy()
+			image:Destroy()
+		end
+	end
+	player:GetAttributeChangedSignal("CarpetVariant"):Connect(warmDesign)
+	task.spawn(warmDesign)
+	player:GetAttributeChangedSignal("CarpetState"):Connect(function()
+		local carpet = player:GetAttribute("CarpetState")
+		if carpet == "placed" then
+			tryUnroll()
+		elseif phase == "working" then
+			-- the server took it back (a new mountain started while a carpet lay here): clear the station, or nothing
+			-- new could ever be picked up
+			putAway()
+			hud:showRollUp(false)
+			fx:showMissed({})
+			view:destroy()
+			stepIndex, stars, bestClean, missedShown, findAt = 1, 0, 0, false, nil
+			hud:setStep(1)
+			hud:setStars(0)
+			phase = "empty"
+		end
+	end)
+	-- the rest of the batch lies next to the station: dirty rolls on the left, clean ones on the right
+	local stacks = Instance.new("Folder")
+	stacks.Name = "LocalStacks"
+	stacks.Parent = workspace
+	local function showStacks()
+		stacks:ClearAllChildren()
+		if player:GetAttribute("CarpetState") ~= "placed" then return end
+		local variants = string.split(tostring(player:GetAttribute("CarpetBatch")), ",")
+		local index = tonumber(player:GetAttribute("CarpetIndex")) or 1
+		hud:setBatch(index, #variants)
+		local dirty, clean = 0, 0
+		for i, variant in variants do
+			if i == index then continue end
+			local isClean = i < index
+			local n = if isClean then clean else dirty
+			if isClean then clean += 1 else dirty += 1 end
+			local row, layer = if n < 3 then n else n - 2.5, if n < 3 then 0 else 1 -- three at the bottom, two on top
+			local roll = CarpetRoll.new(tonumber(variant) or 1, isClean, CARRY.rollLength, CARRY.rollDiameter)
+			roll.Anchored = true
+			roll.CFrame = origin * CFrame.new(if isClean then 3.6 else -3.6, CARRY.rollDiameter * (0.5 + layer * 0.87), CFG.depth / 2 + 0.95 + row * CARRY.rollDiameter)
+			roll.Parent = stacks
+		end
+	end
+	for _, name in { "CarpetIndex", "CarpetState" } do player:GetAttributeChangedSignal(name):Connect(showStacks) end
 	local function tryRollUp()
 		if stepIndex == #Global.steps and sim:share("clean") >= Global.rollUpAt then finish() end
 	end
 	-- what E does right now (nil: nothing), and the prompt text for it
-	local function interaction(): ("pickup" | "place" | "rollUp")?
-		if phase == "working" then return "rollUp" end
+	local function interaction(): ("pickup" | "place" | "rollUp" | "shoot")?
+		if (snapshot and snapshot.finished) or gui:GetAttribute("PanelOpen") == true or player:GetAttribute("Cutscene") == true then return nil end
+		if phase == "working" then return if carpetDistance() <= Global.work.equipDistance then "rollUp" else nil end
 		if phase ~= "empty" then return nil end
 		local carpet = player:GetAttribute("CarpetState")
 		if carpet == "carrying" and carpetDistance() <= CARRY.placeRange then return "place" end
+		if carpet == "clean" and owns("rugCannon") and carpetDistance() <= CARRY.placeRange then return "shoot" end
 		if carpet == nil and mountainDistance() <= CARRY.pickupRange then return "pickup" end
 		return nil
 	end
@@ -337,83 +445,117 @@ cursorRelease.Parent = gui
 			placedEvent:FireServer()
 		elseif action == "pickup" then
 			pickupEvent:FireServer()
+		elseif action == "shoot" then
+			Net.get("ShootCarpets"):FireServer()
 		end
 	end
 	hud.rollUp.Activated:Connect(tryRollUp) -- with the cursor freed (Alt)
 	carryPrompt.Activated:Connect(interact)
 	interactAction.Pressed:Connect(interact) -- E / gamepad X / the prompt or roll-up button on touch
 
+	-- grows with every new spot, falls level by level when none comes
+	local function countCombo(share: number, now: number)
+		local cfg = Extras.combo
+		if share > comboShare + 0.001 then
+			comboFill += (share - comboShare) / cfg.perLevel
+			comboShare, comboSeen = share, now
+			if comboFill >= 1 then
+				comboFill = if combo < cfg.max then comboFill - 1 else 1
+				if combo < cfg.max then
+					combo += 1
+					Sfx.play("star", 0.35, 0.9 + combo * 0.12)
+				end
+			end
+		elseif now - comboSeen > cfg.idle then
+			comboSeen = now
+			comboFill = if combo > 1 then 0.6 else 0
+			combo = math.max(1, combo - 1)
+		end
+	end
+	local function hideMissed()
+		lastProgress = os.clock()
+		if missedShown then
+			missedShown = false
+			fx:showMissed({})
+		end
+	end
+
 	local function progress(now: number)
 		local current = step()
+		if findAt and sim:crustAt(findAt.X, findAt.Y) < 0.1 then -- the mud above it is gone
+			fx:found(view:worldAt(findAt.X, findAt.Y), player:GetAttribute("CarpetFind") :: string)
+			findAt = nil
+			Net.get("Uncovered"):FireServer()
+		end
+		local share = sim:share(current.metric)
+		countCombo(share, now)
+		local clean = share -- the last step measures "clean"
+		if share > bestClean + 1e-4 then
+			bestClean = share
+			hideMissed()
+		elseif not missedShown and share >= Global.missedShowAt and now - lastProgress >= Global.missedIdleSeconds then
+			missedShown = true
+			local points = {}
+			for k, uv in sim:missedSpots(Global.missedBlock, Global.missedMax, Global.missedBlock ^ 2 / 8, current.metric) do
+				points[k] = view:worldAt(uv.X, uv.Y)
+			end
+			fx:showMissed(points)
+		end
+		local stageProgress = math.clamp(share / (current.doneAt or Global.autoRollAt), 0, 1)
+		-- The four stages contribute one segment each; backtracking within a stage never moves the HUD backwards.
+		bestProcess = math.max(bestProcess, (stepIndex - 1 + stageProgress) / #Global.steps)
+		hud:setProgress(bestProcess)
 		if current.doneAt then
-			local share = sim:share(current.metric)
-			hud:setCoverage(share)
 			if share >= current.doneAt then
 				-- the step ends here; what is still missing stays and is taken along by the next steps
-				fx:stepDone(current.id, mesh:part())
+				fx:stepDone(current.id, view.rug)
 				stepIndex += 1
 				hud:setStep(stepIndex)
-				pourTime = 0
+				shotAt, bestClean, comboShare = nil, 0, sim:share(step().metric)
+				hideMissed()
+				fx:release()
 				lastUV, lastOnCarpet = nil, nil
-				mesh:dent(nil)
 				if holding then fx:press(step().id) end
 			end
 			return
 		end
-		local clean = sim:share("clean")
-		hud:setCoverage(clean)
-		if clean >= Global.rollUpAt and bestClean < Global.rollUpAt then
-			sim:flattenCrust()
-			paint:flush()
-		end
-		if clean > bestClean + 1e-4 then
-			bestClean = clean
-			lastProgress = now
-			if missedShown then
-				missedShown = false
-				fx:showMissed({})
-			end
-		end
+		if clean >= Global.rollUpAt and stars == 0 then sim:flattenCrust() end
 		local n = Economy.starsFor(clean)
 		if n > stars then
 			stars = n
 			fx:star(n)
 			hud:setStars(n)
 		end
-		hud:showRollUp(clean >= Global.rollUpAt)
-		if clean >= Global.autoRollAt then
-			finish()
-		elseif not missedShown and clean >= Global.missedShowAt and now - lastProgress >= Global.missedIdleSeconds then
-			missedShown = true
-			local points = {}
-			for k, uv in sim:missedSpots(Global.missedBlock, Global.missedMax, Global.missedBlock ^ 2 / 4) do
-				points[k] = surfacePoint(uv.X, uv.Y)
-			end
-			fx:showMissed(points)
-		end
+		hud:showRollUp(clean >= Global.rollUpAt and not (snapshot and snapshot.finished))
+		fx:glitter(clean >= Global.rollUpAt)
+		if clean >= Global.autoRollAt then finish() end
 	end
 
 	-- one working frame of the current step at the tool head
 	local function work(head: Vector3, dt: number, now: number)
 		local current = step()
-		local uv = mesh:uvAt(head)
+		local uv = view:uvAt(head)
 		local r = root()
 		local away = if r then head - r.Position else Vector3.zAxis
 		if current.id == "squeegee" then
 			local blade = rig:bladeDirection() or Vector3.xAxis
 			if uv then
 				local from = lastUV or uv
-				local volume, grime = sim:squeegee(from.X, from.Y, uv.X, uv.Y)
+				local volume, grime = sim:squeegee(from.X, from.Y, uv.X, uv.Y, cells("squeegee"))
 				carryVolume += volume
 				carryGrime += grime
 				lastUV, lastOnCarpet = uv, head
-				props:absorb(head, blade, Global.squeegee.halfWidth * CELL)
-				props:wave(head, blade, carryVolume, if carryVolume > 0 then carryGrime / (carryVolume + carryGrime) else 0)
+				-- Measure the curved silhouette, not the rectangular station. A wave reaches
+				-- the rim before the handle does, including the inner edge of a ring-shaped rug.
+				if CarpetShape.distance(uv.X, uv.Y, sim.seed) >= -0.28 then
+					drain(blade)
+				else
+					view:wave(head, blade, cells("squeegee") * CELL, carryVolume, if carryVolume > 0 then carryGrime / (carryVolume + carryGrime) else 0)
+				end
 				fx:stroke("squeegee", head, nil)
 			else
 				-- the lip left the carpet: the wave goes over the edge into the drain
-				if carryVolume > 0 then props:dump(head, carryVolume) end
-				carryVolume, carryGrime = 0, 0
+				drain(blade)
 				lastUV, lastOnCarpet = nil, nil
 				fx:idle()
 			end
@@ -426,54 +568,77 @@ cursorRelease.Parent = gui
 			local from = lastUV or to
 			lastUV = to
 			local n = math.clamp(math.ceil(((to - from) * Vector2.new(sim.w, sim.h)).Magnitude / (0.5 * radiusCells)), 1, 24)
+			-- At high sensitivity, the water still crosses each sampled spot.
+			-- Cap the extra sweep exposure so this does not become an instant full rinse.
+			local exposure = dt / n
+			if current.id == "hose" and n > 1 then
+				exposure = math.min(dt, math.max(exposure, 1 / 135))
+			end
 			for k = 1, n do
 				local p = from:Lerp(to, k / n)
-				-- Keep fast hose sweeps effective without increasing stationary pressure.
-				local exposure = if current.id == "hose" then math.min(dt, math.max(dt / n, 1 / 180)) else dt / n
 				effect(p.X, p.Y, exposure)
 			end
 		end
 		if current.id == "shampoo" then
-			if not uv then lastUV = nil return end
-			pourTime = math.min(0.65, pourTime + dt)
-			along(Global.shampoo.radius, function(u, v, t) sim:pourSoap(u, v, t) end)
+			if owns("foamCannon") then
+				if not shotAt then
+					shotAt = now
+					rig:recoil()
+					fx:cannon(view:worldAt(0.5, 0.5))
+				end
+				return
+			end
+			if not uv or not rig:flowing() then
+				lastUV = nil
+				return
+			end
+			along(cells("shampoo"), function(u, v, t) sim:streamSoap(u, v, cells("shampoo"), t) end)
+			fx:soapSplash(head)
 			return
 		end
 		if current.id == "hose" then
 			-- the spray covers exactly the sim's effect disc; it also hits the floor, but only the carpet gets wet
-			local hoseRadius = Global.hose.radius * (if snapshot then snapshot.brushRadius / 8 else 1)
-			local radiusCells = hoseRadius
-			fx:stroke(current.id, head, rig:nozzle(), radiusCells * CELL)
+			local hoseRadius = cells("hose")
+			local nozzle = rig:nozzle()
 			if not uv then
 				lastUV = nil
+				mudAmount, hoseLoad, mudOrigin = 0, 0, Vector3.zero
+				fx:stroke("hose", head, nozzle, hoseRadius * CELL, 0)
 				return
 			end
-			if current.id == "hose" then
-				local removed = 0
-				local localFlow = origin:VectorToObjectSpace(away)
-				local flow = Vector2.new(localFlow.X, localFlow.Z)
-				along(hoseRadius, function(u, v, t) removed += sim:hose(u, v, t, hoseRadius, flow) end)
-				if removed > 0.001 and now - lastPop > 0.06 then
-					lastPop = now
-					fx:mud(head, away)
-				end
-				props:blast(head, away, hoseRadius * CELL + 0.25, 14)
-
+			local removed = 0
+			along(hoseRadius, function(u, v, t)
+				local loosened = sim:hose(u, v, t, hoseRadius)
+				if loosened > 0 then mudOrigin += view:worldAt(u, v) * loosened end
+				removed += loosened
+			end)
+			if removed > 0 then mudAmount += removed end
+			local contact = math.clamp(removed / math.max(dt, 0.001) / 180, 0, 1)
+			hoseLoad += (contact - hoseLoad) * (1 - math.exp(-dt * 19))
+			fx:stroke("hose", head, nozzle, hoseRadius * CELL, hoseLoad)
+			view:shake(head, hoseRadius * CELL, 26 * dt)
+			if mudAmount > 0.16 and now - lastSplash >= 0.045 then
+				lastSplash = now
+				-- The push follows the jet across the cloth, even while strafing.
+				local direction = if nozzle then (head - nozzle.WorldPosition) * Vector3.new(1, 0, 1) else away
+				fx:mud(mudOrigin / mudAmount, if direction.Magnitude > 0.1 then direction.Unit else away, mudAmount)
+				mudAmount, mudOrigin = 0, Vector3.zero
 			end
 			return
 		end
 		-- brush (floor machine)
 		if not uv then
 			lastUV = nil
-			mesh:dent(nil)
+			brushLoad = 0
+			rig:setLoad(0)
 			fx:idle()
 			return
 		end
-		local cells = machineCells()
-		local radius = cells * CELL
+		local discCells = cells("brush")
+		local radius = discCells * CELL
 		local loosened, pops = 0, 0
-		along(cells, function(u, v, t)
-			local l, p = sim:brush(u, v, cells, t)
+		along(discCells, function(u, v, t)
+			local l, p = sim:brush(u, v, discCells, t)
 			loosened += l
 			pops += p
 		end)
@@ -485,10 +650,13 @@ cursorRelease.Parent = gui
 			lastPop = now
 			fx:pop(head)
 		end
-		mesh:dent(uv.X, uv.Y, radius, 0.05 + 0.04 * brushLoad)
-		paint:swirl(uv.X, uv.Y, cells)
-		props:blast(head, away, radius, 6)
+		view:shake(head, radius * 1.05, 45 * dt, 9 * dt) -- the foam swirls along with the disc
 		fx:stroke("brush", head, nil, radius, brushLoad)
+	end
+
+	-- Studio-only test hook: the player attribute DebugHold presses the button, so a test player can clean without a mouse
+	local function pressed(): boolean
+		return holding ~= nil or RunService:IsStudio() and player:GetAttribute("DebugHold") == true
 	end
 
 	local function frame(dt: number)
@@ -497,67 +665,100 @@ cursorRelease.Parent = gui
 		local near = distance <= Global.work.equipDistance
 		-- First person throughout the hall, including away from the carpet.
 		setFirstPerson()
-		if fpActive then
-			setBodyHidden(true) -- every frame: the default camera scripts write it too
-			UIS.MouseBehavior = if cursorFree then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
-			UIS.MouseIconEnabled = cursorFree
-			cursorHint.Visible = UIS.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		if fpActive and player:GetAttribute("Cutscene") ~= true then
+			hideBody()
+			local panelOpen = gui:GetAttribute("PanelOpen") == true
+			local released = cursorFree or panelOpen
+			UIS.MouseBehavior = if released then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
+			UIS.MouseIconEnabled = released
+			dot.Visible = not released
+		else
+			dot.Visible = false
 		end
 		local showHud = near and phase ~= "empty"
 		if showHud ~= hudShown then
 			hudShown = showHud
 			hud:setVisible(showHud)
 		end
-		local carpet = player:GetAttribute("CarpetState")
 		local action = interaction()
-		carryPrompt.Visible = action == "pickup" or action == "place"
+		local offer = (action == "pickup" or action == "place" or action == "shoot") and gui:GetAttribute("PanelOpen") ~= true
+		if offer and not carryPrompt.Visible then Ui.pop(carryPrompt) elseif not offer then carryPrompt.Visible = false end
 		if carryPrompt.Visible then
-			carryCaption.Text = if action == "pickup" then Texts.carry_pickup else Texts.carry_place
+			local count = if action == "pickup" then (if snapshot and not snapshot.last then snapshot.capacity else 1) else #string.split(tostring(player:GetAttribute("CarpetBatch")), ",")
+			local caption = if count > 1 and action ~= "shoot" then string.format(if action == "pickup" then Texts.carry_pickupMany else Texts.carry_placeMany, count)
+				elseif action == "shoot" then Texts.carry_shoot
+				elseif action == "pickup" then (if snapshot and snapshot.last then Texts.carry_last else Texts.carry_pickup) else Texts.carry_place
+			carryCaption.Text = if UIS.PreferredInput == Enum.PreferredInput.Touch then string.gsub(caption, "^%[E%] ", "")
+				elseif UIS.PreferredInput == Enum.PreferredInput.Gamepad then string.gsub(caption, "^%[E%]", "[X]") else caption
 		end
-		carryStatus.Text = if carpet == "carrying" then Texts.carry_carrying
-			elseif carpet == nil and phase == "empty" then Texts.carry_fetch
-			else ""
 		local state = snapshot
-		if phase == "working" and near and state and not state.finished then
+		if shotAt and phase == "working" and step().id == "shampoo" then -- the foam of the cannon spreads over everything
+			sim:pourSoap(0.5, 0.5, 92, (now - shotAt) / CANNON_SECONDS)
+			if now - shotAt >= CANNON_SECONDS then shotAt = nil end
+		end
+		carryView(if player:GetAttribute("Cutscene") ~= true then workspace.CurrentCamera else nil, dt)
+		local blocked = gui:GetAttribute("PanelOpen") == true or player:GetAttribute("Cutscene") == true
+		if blocked then holding = nil end
+		if phase == "working" and near and not blocked and state and not state.finished then
 			local current = step()
-			local key = `{current.id}/{state.toolId}/{machineCells()}`
+			local gold, cannon = owns("goldSet"), owns("foamCannon")
+			local key, size = `{current.id}/{state.toolId}/{gold}/{cannon}`, cells(current.id)
+			if key == equippedKey and size ~= equippedSize and (current.id == "brush" or current.id == "squeegee") then
+				rig:equip(current.id, state.toolId, size * CELL) -- the combo has changed its size: go on working with it
+				equippedSize = size
+			end
 			if key ~= equippedKey then
 				stopWork()
-				rig:unequip()
-				rig:equip(current.id, state.toolId, machineCells() * CELL)
-				equippedKey = key
+				rig.gold, rig.cannon = gold, cannon
+				CarpetView.soap = if gold then Color3.fromRGB(255, 205, 84) else nil
+				rig:equip(current.id, state.toolId, size * CELL)
+				equippedKey, equippedSize = key, size
+				fx:setTool(state.toolId)
 			end
-			local working = holding ~= nil
+			local working = pressed()
 			local camera = workspace.CurrentCamera
-			rig:aim(pointer(), surfaceY, working, dt, if fpActive and camera then camera.CFrame else nil, pourTime / 0.65)
+			local target = pointer()
+			local pouringStage = current.id == "shampoo"
+			if pouringStage and not (target and view:uvAt(target)) then
+				working = false -- soap only on the carpet
+			end
+			rig:aim(target, surfaceY, working, dt, if fpActive and camera then camera.CFrame else nil)
 			local head = rig:headPosition()
 			if working and head then
 				-- Studio-only test hook: the player attribute DebugWorkScale speeds up the work (MCP mouse input is slow)
 				local scale = if RunService:IsStudio() then tonumber(player:GetAttribute("DebugWorkScale")) or 1 else 1
 				work(head, dt * scale, now)
 			elseif working then
+				if current.id == "brush" or current.id == "hose" then
+					lastUV = nil
+					mudAmount, hoseLoad, mudOrigin = 0, 0, Vector3.zero
+					brushLoad = 0
+					rig:setLoad(0)
+				end
 				fx:idle()
 			end
 		else
 			putAway()
 		end
-		sim:tick(dt)
-		paint:flush()
-		if phase == "working" and now - progressAt >= PROGRESS_EVERY then
+		wetTime += dt
+		if phase == "working" and wetTime >= 0.1 then -- water creeps slowly enough for ten steps a second
+			sim:tick(wetTime)
+			wetTime = 0
+		end
+		view:update(dt)
+		if phase == "working" and near and not blocked and now - progressAt >= PROGRESS_EVERY then
+			-- away from the carpet or behind a menu nothing counts, so the combo waits
+			if now - progressAt > 1 then comboSeen = now end
 			progressAt = now
 			progress(now)
 		end
-		-- the server sends no Reward when it rejects a carpet; don't wait for it forever
-		if awaitingReward and now - awaitingSince > 3 then
-			awaitingReward = false
-			started = awaitingSince
-		end
+		showCombo(if phase == "working" and near and not blocked and (combo > 1 or comboFill > 0) then combo else nil, comboFill)
 	end
 	RunService:BindToRenderStep("CarpetFlow", Enum.RenderPriority.Camera.Value + 1, frame)
 
 	UIS.InputBegan:Connect(function(input, processed)
-		if processed or holding then return end
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if processed or holding or gui:GetAttribute("PanelOpen") == true then return end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.ButtonR2 then
 			holding = input
 			if phase == "working" then fx:press(step().id) end
 		end
@@ -576,26 +777,6 @@ cursorRelease.Parent = gui
 		holding = nil
 		putAway()
 		setFirstPerson() -- keep first person after respawning
-	end)
-
-	Net.get("Reward").OnClientEvent:Connect(function(money)
-		awaitingReward = false
-		started = os.clock()
-		local popup = Instance.new("BillboardGui")
-		popup.Size = UDim2.fromOffset(150, 42)
-		popup.StudsOffsetWorldSpace = Vector3.yAxis
-		popup.AlwaysOnTop = true
-		popup.Parent = anchor
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.TextScaled = true
-		label.TextStrokeTransparency = 0.3
-		label.TextColor3 = Color3.fromRGB(255, 227, 98)
-		label.Text = `+{Format.money(money)} {Texts.hud_money}`
-		label.Parent = popup
-		Tweens:Create(popup, TweenInfo.new(0.8), { StudsOffsetWorldSpace = Vector3.yAxis * 3 }):Play()
-		Debris:AddItem(popup, 0.8)
 	end)
 end
 

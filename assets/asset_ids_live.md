@@ -66,3 +66,9 @@ The game runs on this account. assets/blender/map1/asset_ids.md lists the old te
 | images.carpetClean | assets/carpet/carpet_clean.png | 132423120594220 |
 | images.dirtCrust | assets/carpet/dirt_crust.png | 99560252233915 |
 | uiImages.stepShampoo | assets/ui/steps/step_shampoo.png | 135929894727816 |
+
+## Sounds, Musik und Stimmen (ElevenLabs) — 2026-12-22
+88 Dateien, IDs in `assets/sfx/ids.json` (key → asset id), im Spiel in `Config/Global.luau` (`sounds`) und `Config/Voices.luau`.
+Ersetzt aus der Liste oben: unroll, rollUp. scrubLoop, squeegee, stepDone und star hat der Nutzer ausgesucht, sie bleiben.
+Fertig gebaut, aber nicht hochgeladen (Kontingent 100 Audio-Uploads im Monat): lightsOn, kidsLaugh, carpetGlow.
+Alle 254 Takes mit Prompt: `assets/sfx/takes`. Anderen Take nehmen: `tools/sfx/build_sounds.py` (Anleitung im Kopf der Datei).

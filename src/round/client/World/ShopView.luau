@@ -1,6 +1,6 @@
 --!strict
--- Wall shop signs: shows name, price and state (owned / next affordable glows / locked) for every
--- Workspace.Hall.Shop.Items.<id> and enables its prompt only when buying makes sense for this player.
+-- ShopView: the signs in the hall. Every Workspace.Hall.Shop.Items.<id> gets a paper sign with icon, name and price tag;
+-- the tag is green when it can be bought now, yellow when owned, grey otherwise. Prompts only show when buying makes sense.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
@@ -8,78 +8,37 @@ local Economy = require(Shared.Economy)
 local Format = require(Shared.Format)
 local Texts = require(Shared.Texts)
 local Map = require(Shared.Config.Map1)
+local Ui = require(script.Parent.Parent.Hud.Ui)
 
 local ShopView = {}
 
-local Global = require(Shared.Config.Global)
-local ui = Global.uiImages
+type Sign = { item: Instance, kind: string, tag: Frame, price: TextLabel, prompt: ProximityPrompt?, shown: string }
 
-type Sign = { item: Instance, kind: string, tag: ImageLabel, price: TextLabel, glow: Highlight, prompt: ProximityPrompt? }
-
-local function text(parent: Instance, value: string, pos: UDim2, size: UDim2, color: Color3): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Position = pos
-	label.Size = size
-	label.BackgroundTransparency = 1
-	label.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
-	label.TextScaled = true
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0
-	label.TextStrokeColor3 = Color3.fromRGB(53, 26, 42)
-	label.Text = value
-	label.Parent = parent
-	return label
-end
-
-local function image(parent: Instance, key: string, pos: UDim2, size: UDim2): ImageLabel
-	local img = Instance.new("ImageLabel")
-	img.BackgroundTransparency = 1
-	img.ScaleType = Enum.ScaleType.Fit
-	img.Image = ui[key]
-	img.Position = pos
-	img.Size = size
-	img.Parent = parent
-	return img
-end
-
--- name plaque on top, round hanging price tag below (user's UI kit images)
 local function makeSign(item: Instance, kind: string): Sign?
 	local board = item:FindFirstChild("Sign")
 	if not (board and board:IsA("BasePart")) then return nil end
 	local isTool = kind == "tool"
-	-- Keep the display clear of the pegboard and robot pedestal without moving the purchase anchors.
 	local display = Instance.new("Part")
 	display.Name = "ShopSignDisplay"
-	display.Size = board.Size
-	display.CFrame = board.CFrame + (if isTool
-		then board.CFrame.LookVector * 0.7 + Vector3.new(0, -0.45, 0)
-		else Vector3.new(0, 0.95, 0))
+	display.Size = Vector3.new(3.1, 2.1, 0.12)
+	display.CFrame = board.CFrame * CFrame.new(0, if isTool then -0.6 else -0.45, if isTool then -0.45 else -0.1) * CFrame.Angles(math.rad(if isTool then 0 else 12), 0, 0)
 	display.Anchored = true
+	display.CanCollide, display.CanTouch, display.CanQuery = false, false, false
 	display.Transparency = 1
-	display.CanCollide = false
-	display.CanTouch = false
-	display.CanQuery = false
 	display.Parent = board
 	local gui = Instance.new("SurfaceGui")
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 80
-	gui.LightInfluence = 0
-	local plaque = image(gui, "plaque", UDim2.fromScale(0, if isTool then 0.28 else 0), UDim2.fromScale(1, if isTool then 0.28 else 0.38))
-	local name = text(plaque, Texts[`{kind}_{item.Name}`] or item.Name, UDim2.fromScale(0.21, 0.28), UDim2.fromScale(0.58, 0.44), Color3.fromRGB(66, 33, 28))
-	name.TextStrokeTransparency = 1
-	local tagTop = if isTool then 0.54 else 0.4
-	local tag = image(gui, "tagYellow", UDim2.fromScale(0.5, tagTop), UDim2.fromScale(0.6, 1 - tagTop))
-	tag.AnchorPoint = Vector2.new(0.5, 0)
-	local price = text(tag, "", UDim2.fromScale(0.18, 0.37), UDim2.fromScale(0.64, 0.36), Color3.new(1, 1, 1))
+	gui.CanvasSize = Vector2.new(310, 210)
+	gui.LightInfluence = 0.2
+	local plate, face = Ui.card(gui, UDim2.fromOffset(8, 8), UDim2.fromOffset(294, 104), "white")
+	Ui.icon(plate, item.Name, UDim2.fromOffset(-2, -4), 108)
+	Ui.text(face, (Texts :: any)[`{kind}_{item.Name}`] or item.Name, UDim2.fromOffset(98, 10), UDim2.new(1, -108, 1, -20), 40)
+	local tag, tagFace = Ui.card(gui, UDim2.fromOffset(38, 104), UDim2.fromOffset(234, 82), "grey")
+	tag.ZIndex = 2
+	local price = Ui.text(tagFace, "", UDim2.fromOffset(12, 4), UDim2.new(1, -24, 1, -8), 52, Ui.white)
 	gui.Parent = display
-	local glow = Instance.new("Highlight")
-	glow.FillTransparency = 1
-	glow.OutlineColor = Color3.fromRGB(90, 255, 120)
-	glow.Enabled = false
-	glow.Adornee = item
-	glow.Parent = item
-	return { item = item, kind = kind, tag = tag, price = price, glow = glow, prompt = nil }
+	return { item = item, kind = kind, tag = tag, price = price, prompt = nil, shown = "" }
 end
 
 function ShopView.start()
@@ -116,15 +75,22 @@ function ShopView.start()
 			else
 				local def = helperDefs[sign.item.Name]
 				if not def then continue end
-				local count = state.helpers[def.id] and state.helpers[def.id].count or 0
+				local count = state.helpers[def.id].count
 				cost = Economy.helperPrice(def, count)
 				canBuy = count < def.maxCount
+				owned = not canBuy
 			end
-			local affordable = canBuy and state.money >= cost and not state.finished
-			sign.price.Text = if owned then "✓" else Format.money(cost)
-			sign.tag.Image = ui[if owned then "tagGreen" elseif canBuy then "tagYellow" else "tagGrey"]
-			sign.glow.Enabled = affordable
-			if sign.prompt then sign.prompt.Enabled = canBuy and not state.finished end
+			local color = if owned then "yellow" elseif canBuy and state.money >= cost and not state.finished then "green" else "grey"
+			local text = if owned then (if sign.kind == "tool" then "Gekauft" else "MAX") else "$" .. Format.money(cost)
+			if sign.shown ~= color .. text then
+				sign.shown = color .. text
+				sign.price.Text = text
+				Ui.recolor(sign.tag, color)
+			end
+			if sign.prompt then
+				sign.prompt.Enabled = canBuy and not state.finished
+				sign.prompt.ActionText = if state.money >= cost then Texts.button_buy else Texts.button_tooExpensive
+			end
 		end
 	end)
 end

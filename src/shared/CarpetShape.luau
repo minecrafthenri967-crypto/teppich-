@@ -2,6 +2,8 @@
 -- CarpetShape: the carpet outline, a rounded rectangle with a slightly wobbly edge.
 -- u, v in 0..1 across the carpet (u along width/X, v along depth/Z). Shared by CarpetSim and CarpetMesh.
 local Global = require(script.Parent.Config.Global)
+local Catalog = require(script.Parent.Config.CarpetCatalog)
+local Contours: { [string]: string } = require(script.Parent.CarpetContours)
 
 local CarpetShape = {}
 
@@ -28,6 +30,18 @@ end
 
 -- Signed distance to the edge in studs, negative inside.
 function CarpetShape.distance(u: number, v: number, seed: number): number
+	local entry = Catalog[seed - 1000]
+	local contour = entry and Contours[if entry.name == "41_hochzeit" then "39_basketball" else entry.name] -- the wedding carpet uses that mesh
+	if contour then
+		local x, y = math.clamp(u, 0, 1) * 64, math.clamp(v, 0, 1) * 48
+		local ix, iy = math.min(math.floor(x), 63), math.min(math.floor(y), 47)
+		local index = iy * 65 + ix + 1
+		local a, b = string.byte(contour, index, index + 1)
+		local c, d = string.byte(contour, index + 65, index + 66)
+		local top = a + (b - a) * (x - ix)
+		local bottom = c + (d - c) * (x - ix)
+		return (top + (bottom - top) * (y - iy) - 79) / 32
+	end
 	local x, z = (u - 0.5) * WIDTH, (v - 0.5) * DEPTH
 	local qx = math.abs(x) - (HALF_X - CORNER)
 	local qz = math.abs(z) - (HALF_Z - CORNER)

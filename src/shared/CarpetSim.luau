@@ -18,6 +18,7 @@ export type CarpetSim = typeof(setmetatable(
 		insideCount: number,
 		dirt: buffer,
 		crust: buffer, -- loose surface thickness, independent of embedded dirt
+		runoff: buffer, -- moving muddy water, rendered independently of soap
 		hard: buffer,
 		wet: buffer,
 		foam: buffer,
@@ -59,6 +60,7 @@ function CarpetSim.new(w: number, h: number, seed: number): CarpetSim
 		insideCount = 0,
 		dirt = buffer.create(n * 4),
 		crust = buffer.create(n * 4),
+		runoff = buffer.create(n * 4),
 		hard = buffer.create(n * 4),
 		wet = buffer.create(n * 4),
 		foam = buffer.create(n * 4),
@@ -97,8 +99,10 @@ function CarpetSim.new(w: number, h: number, seed: number): CarpetSim
 		for x = 0, w - 1 do
 			local hard = 0.2 * math.clamp(math.noise(x * 0.09, y * 0.09, z) + 0.5, 0, 1)
 			for k, crust in crusts do
+				local away = (x + 0.5 - crust.x) ^ 2 + (y + 0.5 - crust.y) ^ 2
+				if away > (1.25 * crust.r) ^ 2 then continue end -- 80,000 noise calls less per carpet
 				local ragged = crust.r * (0.75 + 0.5 * math.clamp(math.noise(x * 0.35, y * 0.35, z + k) + 0.5, 0, 1))
-				if (x + 0.5 - crust.x) ^ 2 + (y + 0.5 - crust.y) ^ 2 <= ragged * ragged then
+				if away <= ragged * ragged then
 					hard = math.max(hard, crust.hard)
 				end
 			end
@@ -117,6 +121,7 @@ function CarpetSim.reset(self: CarpetSim)
 		writef(self.crust, i, if buffer.readu8(self.inside, i) == 1 then 1 else 0)
 	end
 	buffer.fill(self.wet, 0, 0)
+	buffer.fill(self.runoff, 0, 0)
 	buffer.fill(self.foam, 0, 0)
 	buffer.fill(self.grime, 0, 0)
 	self.carryFoam, self.carryGrime = 0, 0
@@ -127,6 +132,15 @@ end
 function CarpetSim.flattenCrust(self: CarpetSim)
 	buffer.fill(self.crust, 0, 0)
 	self:_markDirty(0, 0, self.w - 1, self.h - 1)
+end
+
+-- The washer cleans consecutive rows from the leading edge.
+function CarpetSim.washRows(self: CarpetSim, first: number, last: number)
+	local offset = first * self.w * 4
+	local count = (last - first + 1) * self.w * 4
+	buffer.fill(self.dirt, offset, 0, count)
+	buffer.fill(self.crust, offset, 0, count)
+	self:_markDirty(0, first, self.w - 1, last)
 end
 
 function CarpetSim._markDirty(self: CarpetSim, x0: number, y0: number, x1: number, y1: number)
@@ -143,7 +157,7 @@ end
 
 -- Calls fn(i, weight) for every inside cell within `radius` cells of (u, v), weight 0..1:
 -- full out to inner * radius (default half), then a soft edge.
-function CarpetSim._disc(self: CarpetSim, u: number, v: number, radius: number, fn: (number, number) -> (), inner: number?)
+function CarpetSim._disc(self: CarpetSim, u: number, v: number, radius: number, fn: (number, number) -> (), inner: number?, paintOnly: boolean?)
 	local full = inner or 0.5
 	local w, h = self.w, self.h
 	local r = math.max(radius, 1)
@@ -162,13 +176,31 @@ function CarpetSim._disc(self: CarpetSim, u: number, v: number, radius: number, 
 			end
 		end
 	end
-	self:_touch(x0, y0, x1, y1)
+	if paintOnly then
+		self:_markDirty(x0, y0, x1, y1)
+	else
+		self:_touch(x0, y0, x1, y1)
+	end
 end
 
 function CarpetSim.setHardness(self: CarpetSim, i: number, hard: number)
 	writef(self.hard, i, math.clamp(hard, 0, 0.9))
 	local x, y = i % self.w, i // self.w
 	self:_markDirty(x, y, x, y)
+end
+
+-- loose mud (0..1) at a point of the carpet
+function CarpetSim.crustAt(self: CarpetSim, u: number, v: number): number
+	return readf(self.crust, math.clamp(math.floor(v * self.h), 0, self.h - 1) * self.w + math.clamp(math.floor(u * self.w), 0, self.w - 1))
+end
+
+-- a random point on the carpet, not at its rim
+function CarpetSim.randomSpot(self: CarpetSim): Vector2
+	for _ = 1, 40 do
+		local at = Vector2.new(0.15 + math.random() * 0.7, 0.15 + math.random() * 0.7)
+		if CarpetShape.distance(at.X, at.Y, self.seed) < -0.6 then return at end
+	end
+	return Vector2.new(0.5, 0.5)
 end
 
 function CarpetSim.isInside(self: CarpetSim, i: number): boolean
@@ -180,11 +212,12 @@ function CarpetSim.cell(self: CarpetSim, i: number): (number, number, number, nu
 end
 
 -- Water exposes the pattern while leaving embedded dirt for the brush.
-function CarpetSim.hose(self: CarpetSim, u: number, v: number, dt: number, radius: number?, direction: Vector2?): number
+function CarpetSim.hose(self: CarpetSim, u: number, v: number, dt: number, radius: number?): number
     local removed = 0
     local cfg = Global.hose
     local r = radius or cfg.radius
     self:_disc(u, v, r, function(i, weight)
+        if readf(self.wet, i) >= 1 and readf(self.crust, i) <= 0 and readf(self.dirt, i) <= 0.7 then return end -- nothing left to do here
         writef(self.wet, i, math.min(1, readf(self.wet, i) + cfg.wetRate * dt * weight))
         local dirt = readf(self.dirt, i)
         local loose = readf(self.crust, i)
@@ -199,41 +232,32 @@ function CarpetSim.hose(self: CarpetSim, u: number, v: number, dt: number, radiu
             writef(self.dirt, i, remaining)
         end
     end, 0.8)
-    -- Runoff carries loosened sediment beyond the pressure footprint.
-    if removed > 0 and direction and direction.Magnitude > 0.001 then
-        local flow = direction.Unit
-        local x = math.floor(u * self.w + flow.X * (r + 2))
-        local y = math.floor(v * self.h + flow.Y * (r + 2))
-        if x >= 0 and x < self.w and y >= 0 and y < self.h then
-            local j = y * self.w + x
-            if self:isInside(j) then
-                -- A small brown slurry patch, spread across neighbouring cells.
-                self:_disc((x + 0.5) / self.w, (y + 0.5) / self.h, 2, function(target, weight)
-                    writef(self.grime, target, math.min(1.5, readf(self.grime, target) + removed * weight * 0.12))
-                    -- Sediment runoff carries water and grime. Shampoo supplies the foam.
-                    writef(self.wet, target, 1)
-                end)            end
-        end
-    end
     return removed
 end
--- The bucket deposits a shallow puddle around the landing point.
-function CarpetSim.pourSoap(self: CarpetSim, u: number, v: number, dt: number)
-	local radius = Global.shampoo.radius
+-- Add or remove one moving patch. The soft footprints overlap on the carpet.
+function CarpetSim.stampRunoff(self: CarpetSim, u: number, v: number, radius: number, amount: number)
 	self:_disc(u, v, radius, function(i, weight)
-		writef(self.foam, i, math.max(readf(self.foam, i), math.min(0.8, readf(self.foam, i) + 6 * dt * weight)))
-		writef(self.wet, i, math.max(readf(self.wet, i), 0.8 * weight))
-	end, 0.9)
+		writef(self.runoff, i, math.max(0, readf(self.runoff, i) + amount * weight))
+	end, nil, true)
 end
 
--- Foam, and the soapy water wets too (spots the hose missed are taken along).
-function CarpetSim.shampoo(self: CarpetSim, u: number, v: number, dt: number)
-	local cfg = Global.shampoo
-	self:_disc(u, v, cfg.radius, function(i, weight)
-		local foam = readf(self.foam, i)
-		writef(self.foam, i, math.max(foam, math.min(FOAM_MAX, foam + cfg.foamRate * dt * weight)))
-		writef(self.wet, i, math.min(1, readf(self.wet, i) + cfg.wetRate * dt * weight))
-	end)
+-- The stream of the bucket: foam and water rise under it for as long as it runs there.
+function CarpetSim.streamSoap(self: CarpetSim, u: number, v: number, radius: number, dt: number)
+	local rise = Global.soapRate * dt
+	self:_disc(u, v, radius, function(i, weight)
+		local foam, wet = readf(self.foam, i), readf(self.wet, i)
+		if foam < 0.74 then writef(self.foam, i, math.min(0.74, foam + rise * weight)) end
+		if wet < 0.92 then writef(self.wet, i, math.min(0.92, wet + rise * weight)) end
+	end, 0.8)
+end
+
+-- One shot of soap (foam cannon) spreads from where it was poured to radius cells (progress 0..1) and wets, too (spots the hose missed
+-- are taken along). Holes and space outside the rug stay dry.
+function CarpetSim.pourSoap(self: CarpetSim, u: number, v: number, radius: number, progress: number)
+	self:_disc(u, v, 3 + (radius - 3) * math.clamp(progress, 0, 1), function(i, weight)
+		writef(self.foam, i, math.max(readf(self.foam, i), 0.74 * math.min(1, weight * 1.4)))
+		writef(self.wet, i, math.max(readf(self.wet, i), 0.92 * weight))
+	end, 0.88)
 end
 
 -- Loosens dirt into the foam (needs wet; without foam only bareFoam as fast; crusts are slower) and whips up existing foam.
@@ -255,6 +279,8 @@ function CarpetSim.brush(self: CarpetSim, u: number, v: number, radius: number, 
 			total += loosened
 			if dirt > scrubbed and dirt - loosened <= scrubbed and readf(self.hard, i) >= 0.5 then pops += 1 end
 		end
+		-- the brush drags soapy water along: a corner that hose and soap both missed must not block the step
+		writef(self.wet, i, math.min(1, readf(self.wet, i) + cfg.carry * dt * weight))
 		if foam > 0 then -- a dry carpet does not foam
 			writef(self.foam, i, math.max(foam, math.min(FOAM_MAX, foam + cfg.whip * dt * weight)))
 		end
@@ -262,13 +288,13 @@ function CarpetSim.brush(self: CarpetSim, u: number, v: number, radius: number, 
 	return total, pops
 end
 
--- Squeegee lip swept from (u0, v0) to (u1, v1): a capsule of halfWidth cells.
+-- Squeegee lip swept from (u0, v0) to (u1, v1): a capsule of halfWidth cells (default: the start tool's).
 -- Takes all foam and grime, dries to 30 % and strips a share of the dirt scaled by the distance moved.
 -- Returns the collected foam volume and grime.
-function CarpetSim.squeegee(self: CarpetSim, u0: number, v0: number, u1: number, v1: number): (number, number)
+function CarpetSim.squeegee(self: CarpetSim, u0: number, v0: number, u1: number, v1: number, halfWidth: number?): (number, number)
 	local cfg = Global.squeegee
 	local w, h = self.w, self.h
-	local r = cfg.halfWidth
+	local r = halfWidth or Global.reach.squeegee
 	local ax, ay = u0 * w, v0 * h
 	local dx, dy = u1 * w - ax, v1 * h - ay
 	local len2 = dx * dx + dy * dy
@@ -360,7 +386,11 @@ function CarpetSim.tick(self: CarpetSim, dt: number)
 			end
 		end
 	end
-	if cx1 >= 0 then self:_markDirty(cx0, cy0, cx1, cy1) end
+	if cx1 >= 0 then
+		self:_markDirty(cx0, cy0, cx1, cy1)
+	else
+		self.lx1 = self.lx0 - 1 -- the water has come to rest: sleep until the next tool touches the carpet
+	end
 end
 
 local function cellMatches(self: CarpetSim, metric: string, i: number): boolean
@@ -376,19 +406,30 @@ local function cellMatches(self: CarpetSim, metric: string, i: number): boolean
 	error("unknown metric " .. metric)
 end
 
--- Share of the cells inside the shape that meet `metric` ("wet", "foam", "scrubbed", "clean").
+-- Share of the cells inside the shape that meet `metric` ("wet", "foam", "scrubbed", "clean"). Runs over the whole carpet
+-- ten times a second, so the metric is looked at once and not in every cell.
 function CarpetSim.share(self: CarpetSim, metric: string): number
-	local count = 0
-	for i = 0, self.w * self.h - 1 do
-		if buffer.readu8(self.inside, i) == 1 and cellMatches(self, metric, i) then
-			count += 1
+	local levels, inside = Global.levels, self.inside
+	local count, cells = 0, self.w * self.h - 1
+	if metric == "wet" or metric == "foam" then
+		local field = if metric == "wet" then self.wet else self.foam
+		for i = 0, cells do
+			if readf(field, i) >= 0.5 and buffer.readu8(inside, i) == 1 then count += 1 end
+		end
+	elseif metric == "scrubbed" then
+		for i = 0, cells do
+			if buffer.readu8(inside, i) == 1 and readf(self.dirt, i) <= levels.scrubbed then count += 1 end
+		end
+	else
+		for i = 0, cells do
+			if buffer.readu8(inside, i) == 1 and cellMatches(self, metric, i) then count += 1 end
 		end
 	end
 	return if self.insideCount > 0 then count / self.insideCount else 0
 end
 
--- Centres (u, v) of the blocks with the most not-clean inside cells, at least minDirty each.
-function CarpetSim.missedSpots(self: CarpetSim, block: number, max: number, minDirty: number): { Vector2 }
+-- Centres (u, v) of the blocks with the most inside cells that miss the metric, at least minDirty each.
+function CarpetSim.missedSpots(self: CarpetSim, block: number, max: number, minDirty: number, metric: string?): { Vector2 }
 	local w, h = self.w, self.h
 	local found = {}
 	for by = 0, h - 1, block do
@@ -398,7 +439,7 @@ function CarpetSim.missedSpots(self: CarpetSim, block: number, max: number, minD
 			for y = by, by + bh - 1 do
 				for x = bx, bx + bw - 1 do
 					local i = y * w + x
-					if buffer.readu8(self.inside, i) == 1 and not cellMatches(self, "clean", i) then
+					if buffer.readu8(self.inside, i) == 1 and not cellMatches(self, metric or "clean", i) then
 						dirty += 1
 					end
 				end

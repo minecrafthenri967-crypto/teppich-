@@ -9,6 +9,7 @@ return function(t: any)
 	local Global = require(Shared.Config.Global) :: any
 	local W, H, SEED = Global.carpet.simW, Global.carpet.simH, 7
 	local DT = 1 / 60
+	local SOAP = 11 -- cells one test bucket covers
 	local CENTER = (H // 2) * W + W // 2 -- index of the cell at u = v = 0.5
 
 	local function new()
@@ -88,13 +89,17 @@ return function(t: any)
 		t.expect.truthy((sim:cell(CENTER)) >= 0.7 - 1e-6) -- rinsing never goes below 0.7
 	end)
 
-	t.test("dry brushing barely removes dirt", function()
+	t.test("dry brushing barely removes dirt at first, but a corner the water missed still gets clean", function()
 		local sim = new()
 		softAll(sim)
-		for _ = 1, 60 do
+		for _ = 1, 4 do
 			sim:brush(0.5, 0.5, 8, DT)
 		end
 		t.expect.truthy(1 - (sim:cell(CENTER)) < 0.05)
+		for _ = 1, 120 do
+			sim:brush(0.5, 0.5, 8, DT)
+		end
+		t.expect.truthy((sim:cell(CENTER)) <= Global.levels.scrubbed)
 	end)
 
 	t.test("wet + foam brushing removes dirt over time, hard spots slower", function()
@@ -105,7 +110,7 @@ return function(t: any)
 			end
 			for _ = 1, 60 do
 				sim:hose(0.5, 0.5, DT)
-				sim:shampoo(0.5, 0.5, DT)
+				sim:pourSoap(0.5, 0.5, SOAP, 1)
 			end
 			local before = sim:cell(CENTER)
 			-- brush just long enough to loosen ~0.3 of soft dirt: nothing is used up yet, so this compares rates
@@ -127,7 +132,7 @@ return function(t: any)
 	t.test("spots an earlier step missed stay workable: shampoo wets, wet carpet without foam scrubs slower", function()
 		local sim = new()
 		for _ = 1, 30 do
-			sim:shampoo(0.5, 0.5, DT)
+			sim:pourSoap(0.5, 0.5, SOAP, 1)
 		end
 		local _, _, wet = sim:cell(CENTER)
 		t.expect.truthy(wet >= 0.5) -- no hose here, the shampoo wetted it
@@ -135,7 +140,7 @@ return function(t: any)
 			local s = new()
 			for _ = 1, 60 do
 				s:hose(0.5, 0.5, DT)
-				if foamed then s:shampoo(0.5, 0.5, DT) end
+				if foamed then s:pourSoap(0.5, 0.5, SOAP, 1) end
 			end
 			local before = s:cell(CENTER)
 			for _ = 1, math.max(1, math.floor(0.3 / (Global.brush.power * DT))) do
@@ -148,11 +153,22 @@ return function(t: any)
 		t.expect.truthy(bare < 0.5 * foamed) -- ... but clearly slower than with foam
 	end)
 
+	t.test("the stream of the bucket foams a spot in a moment, not at once, and stops at the soft foam", function()
+		local sim = new()
+		sim:streamSoap(0.5, 0.5, SOAP, DT)
+		local _, _, _, once = sim:cell(CENTER)
+		t.expect.truthy(once > 0 and once < 0.5)
+		for _ = 1, 30 do sim:streamSoap(0.5, 0.5, SOAP, DT) end
+		local _, _, wet, foam = sim:cell(CENTER)
+		t.expect.near(foam, 0.74, 1e-4)
+		t.expect.truthy(wet >= 0.5)
+	end)
+
 	t.test("brushing moves dirt into grime and keeps total", function()
 		local sim = new()
 		for _ = 1, 60 do
 			sim:hose(0.5, 0.5, DT)
-			sim:shampoo(0.5, 0.5, DT)
+			sim:pourSoap(0.5, 0.5, SOAP, 1)
 		end
 		local before = {}
 		for i = 0, W * H - 1 do
@@ -173,11 +189,11 @@ return function(t: any)
 	t.test("squeegee collects foam and returns its volume", function()
 		local sim = new()
 		for _ = 1, 30 do
-			sim:shampoo(0.3, 0.5, DT)
-			sim:shampoo(0.5, 0.5, DT)
+			sim:pourSoap(0.3, 0.5, SOAP, 1)
+			sim:pourSoap(0.5, 0.5, SOAP, 1)
 		end
 		local inPath, total = 0, 0
-		local hw = Global.squeegee.halfWidth
+		local hw = Global.reach.squeegee
 		for i = 0, W * H - 1 do
 			local _, _, _, f = sim:cell(i)
 			total += f
@@ -258,7 +274,7 @@ return function(t: any)
 		end
 		work(speed, function(u, v) sim:hose(u, v, DT) end)
 		t.expect.truthy(sim:share("wet") >= 0.85)
-		work(speed, function(u, v) sim:shampoo(u, v, DT) end)
+		work(speed, function(u, v) sim:pourSoap(u, v, SOAP, 1) end)
 		t.expect.truthy(sim:share("foam") >= 0.85)
 		for _ = 1, 2 do
 			work(16, function(u, v) sim:brush(u, v, 8, DT) end) -- a floor machine moves slower (1.5 studs per second)
@@ -298,13 +314,13 @@ return function(t: any)
 		local steps = Global.steps
 		t.expect.truthy(untilDone(Global.hose.radius, function(u, v) sim:hose(u, v, DT) end,
 			function() return sim:share(steps[1].metric) >= steps[1].doneAt end, 2))
-		t.expect.truthy(untilDone(Global.shampoo.radius, function(u, v) sim:shampoo(u, v, DT) end,
+		t.expect.truthy(untilDone(SOAP, function(u, v) sim:pourSoap(u, v, SOAP, 1) end,
 			function() return sim:share(steps[2].metric) >= steps[2].doneAt end, 2))
-		local machine = require(Shared.Economy).machineCells(8) -- the start tool (toothbrush)
+		local machine = Global.reach.brush -- the start tool
 		t.expect.truthy(untilDone(machine, function(u, v) sim:brush(u, v, machine, DT) end,
 			function() return sim:share(steps[3].metric) >= steps[3].doneAt end, 4))
 		local lastU, lastV = 0, 0
-		t.expect.truthy(untilDone(Global.squeegee.halfWidth, function(u, v, first)
+		t.expect.truthy(untilDone(Global.reach.squeegee, function(u, v, first)
 			if not first then sim:squeegee(lastU, lastV, u, v) end
 			lastU, lastV = u, v
 		end, function() return sim:share("clean") >= Global.rollUpAt end, 3))
@@ -334,7 +350,7 @@ return function(t: any)
 		t.expect.equal(sim:takeDirtyRect(), nil)
 		local before = snapshot(sim)
 		sim:hose(0.3, 0.4, DT)
-		sim:shampoo(0.7, 0.6, DT)
+		sim:pourSoap(0.7, 0.6, SOAP, 1)
 		sim:brush(0.5, 0.5, 6, DT)
 		sim:squeegee(0.1, 0.9, 0.2, 0.95)
 		sim:dropFoam(0.8, 0.2, 5)

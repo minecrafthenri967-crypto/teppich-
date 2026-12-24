@@ -1,17 +1,19 @@
 --!strict
--- RunState: the group's run (money, carpets, tool, helpers). Pure state, clock injected, no Roblox services.
+-- RunState: one player's run (money, carpets, tool, machines). Pure state, clock injected, no Roblox services.
 -- Every number comes from Economy; this module only decides what is allowed.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 
-local MONEY_MULT = 1 -- Phase 1: no money boosts yet
-
 local RunState = {}
 RunState.__index = RunState
 
-export type CarpetState = "carrying" | "placed"
+-- carrying: dirty rolls in the hands. placed: they lie at the station and are cleaned one after the other.
+-- clean: all of them are clean and in the hands again
+export type CarpetState = "carrying" | "placed" | "clean"
+-- one roll of a batch; last: Grandma's carpet, cleaning it finishes the run. variant, rarity, find, express and paid (a bought neon carpet) belong to the caller, stars, payout and credit are set when it is clean
+export type Item = { mult: number, variant: number?, rarity: string?, find: string?, express: boolean?, paid: boolean?, last: boolean?, stars: number?, payout: number, credit: number }
 
 type Fields = {
 	map: Types.MapConfig,
@@ -21,20 +23,41 @@ type Fields = {
 	money: number,
 	carpets: number, -- float: group brake and helpers produce fractions, kept here
 	toolIndex: number,
-	toolLevels: { width: number, payout: number, amount: number },
-	helpers: { [string]: Types.HelperState },
-	-- key -> the player's dirty carpet: "carrying" it from the mountain, or "placed" at the station (placedAt)
-	players: { [number]: { carpet: CarpetState?, placedAt: number } },
+	levels: Types.Levels,
+	helpers: { [string]: { count: number } },
+	players: { [number]: { carpet: CarpetState?, placedAt: number, items: { Item }, index: number } }, -- index: the item being cleaned
 	playerCount: number,
+	moneyMult: number, -- all lasting money boosts together (gems, prestige, friends, collection, passes)
+	goldenMult: number, -- the golden minute: counts when the money comes in, not when a carpet gets clean
+	helperMult: number, -- machine speed boosts
+	toolMult: number, -- brush size boost
+}
+-- what a save keeps of a run
+export type Saved = {
+	money: number,
+	carpets: number,
+	toolIndex: number,
+	levels: { [string]: { [string]: number } },
+	helpers: { [string]: { count: number } },
+	elapsed: number,
 }
 export type RunState = typeof(setmetatable({} :: Fields, RunState))
 
-function RunState.new(map: Types.MapConfig, now: () -> number): RunState
+-- a stored number, or the fallback for anything broken (NaN, negative, missing, wrong type)
+local function number(value: any, fallback: number, max: number?): number
+	if type(value) ~= "number" or value ~= value or value < 0 then return fallback end
+	return math.min(value, max or 1e18)
+end
+
+function RunState.new(map: Types.MapConfig, now: () -> number, saved: Saved?): RunState
 	local helpers = {}
-	for _, def in map.helpers do
-		helpers[def.id] = { count = 0, speed = 0, payout = 0, amount = 0 }
+	for _, def in map.helpers do helpers[def.id] = { count = 0 } end
+	local levels: Types.Levels = {}
+	for target, list in map.upgrades do
+		levels[target] = {}
+		for _, def in list do levels[target][def.id] = 0 end
 	end
-	return setmetatable({
+	local self: RunState = setmetatable({
 		map = map,
 		now = now,
 		startTime = now(),
@@ -42,11 +65,52 @@ function RunState.new(map: Types.MapConfig, now: () -> number): RunState
 		money = map.startMoney,
 		carpets = 0,
 		toolIndex = 1,
-		toolLevels = { width = 0, payout = 0, amount = 0 },
+		levels = levels,
 		helpers = helpers,
 		players = {},
 		playerCount = 0,
+		moneyMult = 1,
+		goldenMult = 1,
+		helperMult = 1,
+		toolMult = 1,
 	}, RunState)
+	if type(saved) == "table" then
+		local function inside(value: any, key: string): any
+			return if type(value) == "table" then value[key] else nil
+		end
+		self.money = number(saved.money, map.startMoney)
+		self.carpets = number(saved.carpets, 0, map.goal)
+		self.toolIndex = math.clamp(math.floor(number(saved.toolIndex, 1)), 1, #map.tools)
+		for target, list in map.upgrades do
+			for _, def in list do
+				levels[target][def.id] = math.floor(number(inside(inside(saved.levels, target), def.id), 0, def.maxLevel))
+			end
+		end
+		for _, def in map.helpers do
+			helpers[def.id].count = math.floor(number(inside(inside(saved.helpers, def.id), "count"), 0, def.maxCount))
+		end
+		self.startTime = now() - number(saved.elapsed, 0)
+		if self.carpets >= map.goal then self.finishTime = now() end
+	end
+	return self
+end
+
+-- a copy two levels deep: { a = { b = 1 } }
+local function copy(source: { [string]: any }): any
+	local result = {}
+	for key, value in source do result[key] = table.clone(value) end
+	return result
+end
+
+function RunState.export(self: RunState): Saved
+	return {
+		money = self.money,
+		carpets = self.carpets,
+		toolIndex = self.toolIndex,
+		levels = copy(self.levels),
+		helpers = copy(self.helpers),
+		elapsed = (self.finishTime or self.now()) - self.startTime,
+	}
 end
 
 local function findHelper(map: Types.MapConfig, id: string): Types.HelperDef?
@@ -61,7 +125,7 @@ end
 function RunState.addPlayer(self: RunState, key: number)
 	if self.players[key] == nil then
 		self.playerCount += 1
-		self.players[key] = { carpet = nil, placedAt = 0 }
+		self.players[key] = { carpet = nil, placedAt = 0, items = {}, index = 1 }
 	end
 end
 
@@ -77,17 +141,44 @@ function RunState.carpetState(self: RunState, key: number): CarpetState?
 	return p and p.carpet
 end
 
--- one carpet at a time: only with empty hands and no carpet at the station (distance is checked by the caller)
-function RunState.pickUpCarpet(self: RunState, key: number): boolean
+-- how many carpets the player can carry at once
+function RunState.capacity(self: RunState): number
+	local extra = 0
+	for _, def in self.map.upgrades.you do
+		if def.effect == "carry" then extra += def.step * self.levels.you[def.id] end
+	end
+	return 1 + extra
+end
+
+-- the roll that is cleaned right now, or the first one in the hands
+function RunState.current(self: RunState, key: number): Item?
 	local p = self.players[key]
-	if not p or p.carpet ~= nil or self.finishTime ~= nil then
+	return p and p.items[p.index]
+end
+
+-- one batch at a time: only with empty hands and no carpet at the station (distance is checked by the caller)
+-- items: up to capacity() rolls; without them one plain carpet
+function RunState.pickUpCarpet(self: RunState, key: number, items: { Item }?): boolean
+	local p = self.players[key]
+	local batch: { Item } = items or { { mult = 1, payout = 0, credit = 0 } :: Item }
+	if not p or p.carpet ~= nil or self.finishTime ~= nil or #batch < 1 or #batch > self:capacity() then
 		return false
 	end
-	p.carpet = "carrying"
+	if self:isLast() ~= (batch[1].last == true) then return false end -- the bottom of the mountain has exactly one roll
+	p.carpet, p.items, p.index = "carrying", batch, 1
 	return true
 end
 
--- the carried roll goes onto the station; minWipeSeconds count from here
+-- one roll out of the hands (the washing machine takes it): returns it
+function RunState.takeCarried(self: RunState, key: number): Item?
+	local p = self.players[key]
+	if not p or p.carpet ~= "carrying" then return nil end
+	local item = table.remove(p.items)
+	if #p.items == 0 then p.carpet = nil end
+	return item
+end
+
+-- the carried rolls go to the station, the first one is unrolled; its minWipeSeconds count from here
 function RunState.placeCarpet(self: RunState, key: number): boolean
 	local p = self.players[key]
 	if not p or p.carpet ~= "carrying" then
@@ -98,13 +189,13 @@ function RunState.placeCarpet(self: RunState, key: number): boolean
 	return true
 end
 
--- death or reset while carrying: the roll is lost (a placed carpet stays)
+-- death or reset while carrying: the rolls are lost (what lies at the station stays)
 function RunState.dropCarpet(self: RunState, key: number): boolean
 	local p = self.players[key]
 	if not p or p.carpet ~= "carrying" then
 		return false
 	end
-	p.carpet = nil
+	p.carpet, p.items = nil, {}
 	return true
 end
 
@@ -112,17 +203,33 @@ function RunState.isFinished(self: RunState): boolean
 	return self.finishTime ~= nil
 end
 
-local function brushRadius(self: RunState): number
-	return Economy.brushRadius(self.map.tools[self.toolIndex], self.toolLevels.width, self.map.toolUpgrades.width)
+-- Everything is clean except one carpet: machines and sales never take the last one, the player cleans it by hand.
+function RunState.isLast(self: RunState): boolean
+	return self.finishTime == nil and self.carpets >= self.map.goal - 1
+end
+
+function RunState.finish(self: RunState)
+	if self.finishTime then return end
+	self.carpets, self.finishTime = self.map.goal, self.now()
+end
+
+local function tool(self: RunState): Types.ToolDef
+	return self.map.tools[self.toolIndex]
 end
 
 local function addIncome(self: RunState, money: number, carpets: number)
 	self.money += money
-	self.carpets += carpets
-	if self.carpets >= self.map.goal then
-		self.carpets = self.map.goal
-		self.finishTime = self.now()
-	end
+	self.carpets = math.min(self.carpets + carpets, self.map.goal - 1)
+end
+
+-- money and carpets from outside the hand-cleaning loop (washing machine, finds, purchases)
+function RunState.grant(self: RunState, money: number, carpets: number)
+	if self.finishTime == nil then addIncome(self, money, carpets) end
+end
+
+-- what one carpet cleaned by hand is worth right now with 1 star
+function RunState.handReward(self: RunState): (number, number)
+	return Economy.carpetReward(tool(self), self.levels, self.map, self.moneyMult)
 end
 
 local function spend(self: RunState, price: number): boolean
@@ -138,28 +245,51 @@ local function validStars(stars: any): boolean
 	return type(stars) == "number" and stars >= 1 and stars <= 3 and stars % 1 == 0
 end
 
--- returns (accepted, money paid, carpets added); stars only scale the money.
--- Needs a placed carpet; any attempt uses it up (the client rolls it away either way), so a rejected
--- call never leaves the player unable to fetch the next one.
-function RunState.completeCarpet(self: RunState, key: number, stars: any): (boolean, number, number)
+-- Locks in the quote when the carpet at the station is clean; the next one of the batch is unrolled. After the last one
+-- all of them are in the hands and must still be brought to the stand. A rejected attempt changes nothing.
+-- bonus: money factor on top (combo)
+function RunState.prepareCarpetSale(self: RunState, key: number, stars: any, bonus: number?): boolean
 	local p = self.players[key]
-	if not p or p.carpet ~= "placed" then
-		return false, 0, 0
-	end
-	p.carpet = nil
 	if
-		not validStars(stars)
-		or self.finishTime ~= nil
-		or self.now() - p.placedAt < Economy.minWipeSeconds(brushRadius(self))
+		not p or p.carpet ~= "placed" or not validStars(stars) or self.finishTime ~= nil
+		or self.now() - p.placedAt < Economy.minWipeSeconds(tool(self).pace)
 	then
-		return false, 0, 0
+		return false
 	end
-	local money, carpets = Economy.carpetReward(self.map.tools[self.toolIndex], self.toolLevels, self.map, MONEY_MULT)
+	if p.items[p.index].last then
+		p.carpet, p.items = nil, {}
+		self:finish()
+		return true
+	end
+	local money, carpets = self:handReward()
 	local mult = Economy.groupMultiplier(self.playerCount)
-	money *= mult * Economy.starMultiplier(stars)
-	carpets *= mult
+	local item = p.items[p.index]
+	item.payout = money * mult * Economy.starMultiplier(stars) * item.mult * (bonus or 1)
+	item.credit, item.stars = carpets * mult, stars
+	if p.index < #p.items then
+		p.index += 1
+		p.placedAt = self.now()
+	else
+		p.carpet, p.index = "clean", 1
+	end
+	return true
+end
+
+-- sells the whole batch. Returns the items so the caller can count them.
+function RunState.sellCarpet(self: RunState, key: number, minimum: number?): (boolean, number, number, { Item })
+	local p = self.players[key]
+	if not p or p.carpet ~= "clean" or self.finishTime ~= nil then
+		return false, 0, 0, {}
+	end
+	local money, carpets, items = 0, 0, p.items
+	for _, item in items do
+		money += item.payout
+		carpets += item.credit
+	end
+	money = math.max(money * self.goldenMult, minimum or 0)
+	p.carpet, p.items = nil, {}
 	addIncome(self, money, carpets)
-	return true, money, carpets
+	return true, money, carpets, items
 end
 
 -- only the next tool in the map's order; equips it
@@ -172,25 +302,18 @@ function RunState.buyTool(self: RunState, toolId: string): boolean
 	return true
 end
 
--- target "tool" or a helper id with count >= 1
-function RunState.buyUpgrade(self: RunState, target: string, stat: string): boolean
-	local def: Types.UpgradeDef?, levels: { [string]: number }
-	if target == "tool" then
-		def = (self.map.toolUpgrades :: any)[stat]
-		levels = self.toolLevels :: any
-	else
-		local helper = self.helpers[target]
-		if not helper or helper.count < 1 then
-			return false
-		end
-		def = (self.map.helperUpgrades :: any)[stat]
-		levels = helper :: any
+-- target: "you", "tool" or the id of a machine that is owned; id: one of its upgrades
+function RunState.buyUpgrade(self: RunState, target: string, id: string): boolean
+	local list, machine = self.map.upgrades[target], self.helpers[target]
+	if not list or machine and machine.count < 1 then return false end
+	for _, def in list do
+		if def.id ~= id then continue end
+		local levels = self.levels[target]
+		if levels[id] >= def.maxLevel or not spend(self, Economy.upgradePrice(def, levels[id])) then return false end
+		levels[id] += 1
+		return true
 	end
-	if not def or levels[stat] >= def.maxLevel or not spend(self, Economy.upgradePrice(def, levels[stat])) then
-		return false
-	end
-	levels[stat] += 1
-	return true
+	return false
 end
 
 function RunState.buyHelper(self: RunState, helperId: string): boolean
@@ -206,16 +329,12 @@ function RunState.buyHelper(self: RunState, helperId: string): boolean
 	return true
 end
 
--- returns (moneyPerSecond, carpetsPerSecond) of all helpers including the group brake
-local function helperRates(self: RunState): (number, number)
-	local mult = Economy.groupMultiplier(self.playerCount)
-	local money, carpets = 0, 0
-	for _, def in self.map.helpers do
-		local m, c = Economy.helperRates(def, self.helpers[def.id], self.map, MONEY_MULT)
-		money += m * mult
-		carpets += c * mult
-	end
-	return money, carpets
+-- the chain of carriers and cleaning machines including all boosts and the group brake
+local function flow(self: RunState): Economy.Flow
+	local now = Economy.flow(self.map, self.helpers, self.levels, self.helperMult * Economy.groupMultiplier(self.playerCount))
+	now.money *= self.moneyMult * self.goldenMult
+	if self:isLast() then now.carpets, now.money = 0, 0 end -- nothing left to bring
+	return now
 end
 
 -- helper income; returns true when the state changed
@@ -223,34 +342,34 @@ function RunState.tick(self: RunState, dt: number): boolean
 	if self.finishTime ~= nil then
 		return false
 	end
-	local money, carpets = helperRates(self)
-	if carpets <= 0 and money <= 0 then
+	local now = flow(self)
+	if now.carpets <= 0 then
 		return false
 	end
-	addIncome(self, money * dt, carpets * dt)
+	addIncome(self, now.money * dt, now.carpets * dt)
 	return true
 end
 
 function RunState.snapshot(self: RunState): Types.RunSnapshot
-	local helpers = {}
-	for id, h in self.helpers do
-		helpers[id] = table.clone(h)
-	end
-	local moneyPerSecond, carpetsPerSecond = helperRates(self)
-	local radius = brushRadius(self)
+	local now, set = flow(self), tool(self)
 	return {
 		money = self.money,
 		carpets = self.carpets,
 		goal = self.map.goal,
-		toolId = self.map.tools[self.toolIndex].id,
-		toolLevels = table.clone(self.toolLevels),
-		helpers = helpers,
-		moneyPerSecond = moneyPerSecond,
-		carpetsPerSecond = carpetsPerSecond,
+		toolId = set.id,
+		levels = copy(self.levels),
+		helpers = copy(self.helpers),
+		moneyPerSecond = now.money,
+		carpetsPerSecond = now.carpets,
+		carried = now.carried,
+		cleaned = now.cleaned,
+		fed = now.fed,
+		last = self:isLast(),
 		finished = self.finishTime ~= nil,
 		elapsed = (self.finishTime or self.now()) - self.startTime,
-		minWipeSeconds = Economy.minWipeSeconds(radius),
-		brushRadius = radius,
+		minWipeSeconds = Economy.minWipeSeconds(set.pace),
+		reach = Economy.reach(self.map, set, self.levels, self.toolMult),
+		capacity = self:capacity(),
 	}
 end
 

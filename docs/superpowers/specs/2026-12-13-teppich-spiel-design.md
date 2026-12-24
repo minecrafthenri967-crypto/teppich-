@@ -227,6 +227,61 @@ Nach dem ersten Spieltest von §10e: „immer noch einfach nur Ausmalen“. Vorb
 - **Shop-Werkzeuge werden Schrubb-Maschinen:** Schrubber am Stiel → kleine Bodenmaschine → große Rotationsmaschine → Doppelscheibe → Industrie-Maschine (größer, mehr Dreck pro Durchgang). Später: bessere Schläuche, breitere Abzieher.
 - **Vorgehen:** erst ein **spielbarer Prototyp mit einem Teppich**, den der Nutzer anspielt; erst danach Wirtschaft, Maschinen-Modelle und Feinschliff.
 
+## 10g. Fertige erste Version (Nutzer, 2026-12-21, ersetzt Lobby, Gruppen und Map 2 für den Release)
+
+- **Umfang:** eine Map (Opas Wäscherei mit Schrottplatz), keine Lobby, man startet direkt im Spiel. Place: „Teppich v3“ (103673474541187).
+- **Zielgruppe:** kleine Kinder; ersetzt die Angabe „Jugendliche“ aus §2.
+- **Story:** Opas alte Wäscherei, 19 Aufgaben (`Config/Story.luau`), am Ende liegt unter dem Berg Omas Hochzeitsteppich.
+- **Lauf pro Spieler:** Jeder hat eigenes Geld, eigene Maschinen und einen eigenen Spielstand (`PlayerData.luau`), nicht mehr die Gruppe. Maximal 4 Spieler pro Server (4 Waschplätze).
+- **Maschinen:** Saugroboter, Waschmaschine, Schaum-Drohne, Gabelstapler, Mega-Kran.
+- **Danach:** Neuer Berg mit +50 % Geld, dauerhafte Glitzer-Verbesserungen, tägliche Missionen, Events (Staubmäuse, Goldene Minute, Schaum-Party).
+- **Robux:** Shop und Kauf-Logik sind fertig, aber unsichtbar, solange die IDs in `Config/Extras.luau` auf 0 stehen.
+- **Tempo:** ein perfekter Spieler braucht rund 48 Minuten (`Pacing_Test`), Kinder deutlich länger.
+
+## 10h. Anfangsfilm, Tutorial und Oma-Story (Nutzer, 2026-12-22, ersetzt Intro und Tutorial aus §10g)
+
+Vom Nutzer als Drehbuch freigegeben („Ja, genau so bauen“). Vorbilder: *Hammer Million Nails* (44 s, Ich-Perspektive, kein Dialog), *Thirsty Grandpa* (23 s, Opa redet in die Kamera), *Peel Potatoes* (49 s, Berg wird ausgekippt).
+
+- **Warum:** Kinder sollen in einer halben Minute verstehen, warum sie eine Million Teppiche putzen, auch wenn sie noch nicht lesen können. Das alte Intro erzählte alles nur im Text.
+- **Film „Der verschwundene Hochzeitsteppich“, ca. 34 s, jederzeit überspringbar, nur beim ersten Mal:**
+  1. Opa hält Omas roten Hochzeitsteppich hoch, kein Berg weit und breit.
+  2. Ein Laster kippt ab, daraus wird eine Teppich-Lawine, ein Zähler rattert bis 1.000.000, der rote Teppich ist weg.
+  3. Oma fragt nach dem Teppich, Opa steckt bis zur Mütze im Berg: „Äääh … gleich fertig!“
+  4. Opa flüstert in die Kamera: „Psst! Ich brauche mein Enkelkind!“
+  5. Ab hier Ich-Perspektive: mit dem Roller durchs Dorf, das Tor geht auf, Titel. Als Vorschau fährt Robi neben uns her, der Gabelstapler kreuzt vor dem Berg, die Drohne fliegt über uns weg, der Mega-Kran dreht sich. Oma winkt.
+  6. Opa gibt die Zahnbürste, die Kamera steht genau auf dem Startblick.
+- **Stimme:** lustiges Gebrabbel mit Untertiteln, keine echte Sprachausgabe.
+- **Oma lebt** und darf nichts merken (Dauergag in den Aufgaben). Der Spieler ist das Enkelkind. Im Finale hat Oma es längst gewusst, beide tanzen auf dem Teppich, und die Wäscherei gehört dem Spieler.
+- **Tutorial nur beim ersten Teppich:** holen, auslegen, putzen, verkaufen. Ein Satz, ein Pfeil, beim Putzen macht ein bewegtes Bild die Bewegung vor. Liegt das Ziel hinter dem Spieler, zeigt ein rundes Schild am Bildrand, wohin man sich drehen muss. Der erste Teppich ist nicht leichter als die anderen.
+- **Knöpfe nach und nach:** am Anfang nur Geld und Ziel. Verbesserungen ab Aufgabe 2, Laden ab 3, Sammlung ab 4, Missionen ab 5, Glitzer-Laden ab 6 (`Story.unlocks`). Nur auf den neuesten Knopf zeigt ein Pfeil, am PC mit der Taste („Drück Q“).
+- **Ansätze:** (a) nur Ich-Perspektive, (b) Opa redet in die Kamera, (c) Mischung. Gewählt: (c), weil die Oma-Geschichte Bilder von außen braucht und der Übergang ins Spiel aus der Ich-Perspektive ohne Schnitt klappt.
+- **Entscheidungen des Bauenden:** Der Film läuft nur auf dem eigenen Gerät (Freunde können weiterspielen). Szenen liegen auf den Taktgrenzen der Filmmusik. Alle Texte und Zeiten stehen in `Config/Film.luau`, Figuren und Requisiten in `ReplicatedStorage.FilmModels` (`tools/map/Film.luau`). Die Gesichter lächeln, erschrecken oder schimpfen passend zur Stimmung der Aufnahme (`World/Puppet.luau`), auch in den normalen Dialogen.
+- **Testen im Studio:** Workspace-Attribut `FilmStart` = Sekunde, bei der Film oder Finale beginnen (99 = kein Film, negativ = Vorlauf für eine Aufnahme). Vor dem Speichern löschen.
+
+## 10i. Sounds, Musik und Stimmen (Nutzer, 2026-12-22)
+
+- **Auftrag:** Sounds und Effekte mit ElevenLabs machen, das Abo endet am 23.12.2026. Deshalb liegen alle Takes dauerhaft im Repo (`assets/sfx/takes`).
+- **Aufbau:** `Wipe/Sfx.luau` spielt alles (einmal, Schleife, an einem Ort, Maschinen-Summen, Stimme, Musik). `World/Sounds.client.luau` reagiert auf Käufe, Verkäufe, Aufgaben, Events, seltene Teppiche und Zeitaufträge. Werkzeuge, Knöpfe und Maschinen spielen ihre Klänge selbst.
+- **Musik:** sechs ruhige Stücke im Wechsel, eigene Stücke für Staubmäuse, Goldene Minute, Schaum-Party und Zeitauftrag. Vorrang: Film und Finale > Zeitauftrag > Event > ruhige Musik. Wenn jemand spricht, wird die Musik leiser.
+- **Stimmen:** Gebrabbel mit Stimmungen (z. B. hello, laugh, whisper) für Opa, Oma, Bürgermeisterin und Reporter. Opas Stimme ist etwas höher gestimmt, weil sie sonst für kleine Kinder zu tief wirkt.
+- **Auswahl der Takes:** nach Messwerten und einer Hörprobe durch ein KI-Modell, nicht durch einen Menschen. Der Nutzer sollte einmal alles anhören.
+
+## 10j. Umbau für Jugendliche (Nutzer, 2026-12-22, ersetzt Zielgruppe aus §10g und das Gebrabbel aus §10h und §10i)
+
+- **Zielgruppe:** Jugendliche. Keine Gesichter auf Geräten und Teppichen, keine Babywörter, trockener Humor.
+- **Ton:** keine Stimmen, nur Untertitel, Soundeffekte und Musik.
+- **Look:** Abendlicht, dunkler Boden, dunkle kantige Menüs (Farben und Schrift stehen in Hud/Ui.luau).
+- **Combo:** Wer innerhalb von 60 Sekunden den nächsten Teppich verkauft, bekommt 10 % mehr, höchstens x1,4. Mehr macht den Lauf im Pacing_Test kürzer als 40 Minuten.
+- **Bestzeit:** schnellster Teppich mit 3 Sternen, in der Spielerliste. Eine weltweite Liste gibt es noch nicht.
+- **Neon-Teppich:** 0,2 % Chance, 100x Geld, alle anderen auf dem Server bekommen eine Meldung.
+
+## 10k. Mitarbeiter und neue Musik (Nutzer, 2026-12-22)
+
+- **Mitarbeiter:** kaufbar im Shop und am Stand „Team“ (höchstens 6). Sie bringen Teppiche vom Berg zur Waschmaschine und zu den Saugrobotern, holen die sauberen ab und verkaufen sie an der Theke. Ohne sie stehen diese Maschinen still. Ein Mitarbeiter versorgt am Anfang 2 Maschinen, die Waschmaschine zuerst (Economy.fed).
+- **Unverändert:** Drohne, Gabelstapler und Kran holen ihre Teppiche selbst. Einen Teppich von Hand in die Waschmaschine legen geht weiter.
+- **Film:** keine Maschinen mehr.
+- **Musik:** Hip-Hop-Beat im Film, fünf ruhige Songs (Lo-Fi, House, Jazz-Hop, Synthwave, Trap) im Spiel. Das Finale behält den Walzer.
+
 ## 11. Bewusst dem Bauenden überlassen
 - Genaue Preise, Kurven und der konkrete Zeitplan pro Map (Leitplanken: erstes Upgrade < 30 s, alle 3–5 Min etwas Neues, Map-Dauern aus Abschnitt 6).
 - Robux-Preise (Orientierung an der Gattung: 29–699).
