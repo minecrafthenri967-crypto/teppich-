@@ -206,3 +206,12 @@
 - Ergebnis: Automatischer Testspieler in echter Geschwindigkeit, Test mit zwei Spielern, fünf Prüfungen durch Subagenten (Server, Client, Spielspaß, Handy-Leistung, Gegenlesen). Neu: Omas roter Hochzeitsteppich steckt ab 250.000 sichtbar im Berg und ist der letzte Teppich, den man von Hand putzt, danach kommt das Finale; jeder neue Berg hat eine eigene Tageszeit (Abend, Morgen, Nacht); Geld für die Zeit, in der man weg war; Sammlung gibt dauerhaft etwas mehr Geld; Bonus für gemeinsames Verkaufen; Goldene Minute zählt beim Verkaufen; Aufgaben für die zweite und dritte Waschmaschine; bessere Witze und klarere Upgrade-Namen. Behoben: Wer nach dem Finale neu reinkam, hing fest; Spielstand konnte beim Verlassen oder schnellen Wiederkommen verloren gehen; Einseifen blieb beim Dauerdrücken hängen; Aufrollen ging aus der Ferne; Controller konnte nicht putzen; Combo und Uhr lagen unter Roblox' Spielerliste. Weniger Rechenarbeit für Handys (Putz-Simulation, Schatten, Datenpakete). Neue Dateien: src/round/client/World/Mood.luau, assets/blender/toon/wedding_rug.py. 113 von 113 Tests bestanden. Durchgang laut Simulation 68, 83 und 105 Minuten. Place gespeichert. Zwischen 00:00 und 15:28 Uhr unterbrochen (Nutzungslimit).
 - Status: fertig
 - Offen: Auf einem echten Handy testen, echtes Speichern testen (geht in Studio nicht), Lautstärke anhören.
+
+### 2026-12-24 – Release-Stand geprüft
+- Start: 2026-12-24T16:26:22.1882045+01:00
+- Ende: 2026-12-24T16:27:08.5192311+01:00
+- Agent und Modell: Codex / gpt-6.2-sol
+- Aufgabe: Den aktuellen Stand von Teppich v3 prüfen und die verbleibenden Schritte für den Release benennen.
+- Ergebnis: Studio-Verbindung wieder verfügbar. Intro-, Story- und Serverstände stichprobenartig abgeglichen. In Studio vier Reinigungsstationen bei einem Limit von 60 Spielern bestätigt. Speicher-, Geräte- und Freigabeprüfung eingeordnet. Nur DEVLOG.md geändert.
+- Status: fertig
+- Offen: Spielerlimit prüfen und anpassen, echter Beitritt und Speichern, Smartphone, Controller und Audio, freigegebene Assets und Creator-Dashboard-Einstellungen prüfen.
