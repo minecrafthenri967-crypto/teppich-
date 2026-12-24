@@ -224,3 +224,12 @@
 - Ergebnis: Betroffene Stellen im Code gelesen, verlinktes Skill-Repo angesehen (nicht installiert), Verständnis zusammengefasst und fünf Fragen gestellt. Am Spiel nichts geändert, nur DEVLOG.md.
 - Status: teilweise
 - Offen: Antworten des Nutzers, danach Entwurf und Umsetzung.
+
+### 2026-12-24 – Neuer UI-Entwurf in Figma
+- Start: 2026-12-24T23:30:16+01:00
+- Ende: 2026-12-24T23:40:55+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Antworten auf die fünf Fragen in einen Plan umsetzen und Figma für eine ruhigere, erwachsenere Oberfläche ausprobieren.
+- Ergebnis: Figma-Datei „Teppich UI“ mit vier Entwürfen (Putzen, Werkbank, Robux-Shop, Ladebildschirm) aus echten Spielbildern und 3D-Modellen. Bilder in docs/references/ui/entwurf_2026-12-24, Plan in docs/superpowers/specs/2026-12-24-zweiter-durchgang-design.md. In Studio bestätigt, dass man getragene Teppiche nicht sieht. Am Spiel nichts geändert oder gespeichert.
+- Status: teilweise
+- Offen: Freigabe von Look, Plan und Robux-Preisen, danach Umsetzung.
