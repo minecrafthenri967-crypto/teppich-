@@ -215,3 +215,12 @@
 - Ergebnis: Studio-Verbindung wieder verfügbar. Intro-, Story- und Serverstände stichprobenartig abgeglichen. In Studio vier Reinigungsstationen bei einem Limit von 60 Spielern bestätigt. Speicher-, Geräte- und Freigabeprüfung eingeordnet. Nur DEVLOG.md geändert.
 - Status: fertig
 - Offen: Spielerlimit prüfen und anpassen, echter Beitritt und Speichern, Smartphone, Controller und Audio, freigegebene Assets und Creator-Dashboard-Einstellungen prüfen.
+
+### 2026-12-24 – Fragen nach dem zweiten Durchspielen
+- Start: 2026-12-24T23:25:05+01:00
+- Ende: 2026-12-24T23:26:10+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Neue Wünsche nach dem zweiten Durchspielen verstehen (Ladebildschirm, Teppich in der Hand, Eimer, UI, Werkbank, Robux-Shop, Combo, Tempo, Prozent) und fünf Fragen dazu stellen.
+- Ergebnis: Betroffene Stellen im Code gelesen, verlinktes Skill-Repo angesehen (nicht installiert), Verständnis zusammengefasst und fünf Fragen gestellt. Am Spiel nichts geändert, nur DEVLOG.md.
+- Status: teilweise
+- Offen: Antworten des Nutzers, danach Entwurf und Umsetzung.
