@@ -242,3 +242,12 @@
 - Ergebnis: Kauf-Code und Roblox-Regeln zu Zufallskäufen und Abos geprüft, Ideenliste mit Preisvorschlägen und Empfehlung gegeben. Am Spiel nichts geändert, nur DEVLOG.md.
 - Status: fertig
 - Offen: Auswahl des Nutzers, danach Plan und Shop-Entwurf anpassen.
+
+### 2026-12-25 – Umbau nach dem zweiten Durchspielen gebaut
+- Start: 2026-12-24T23:44:27+01:00
+- Ende: 2026-12-25T00:10:49+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Freigegebenen Entwurf mit den ausgewählten Robux-Angeboten umsetzen und den Code danach ausliefern.
+- Ergebnis: Neue ruhige Oberfläche (Hud/Ui, Windows, StepHud, Hud, QuestCard), Ladebildschirm (src/first), Combo beim Putzen, durchgehender Seifenstrahl, 95 % je Schritt, getragene Teppiche sichtbar, Fortschritt in Prozent, ein Hochzeitsteppich im ganzen Film, Werkzeuge nur an der Werkbank, Robux-Shop mit 6 Pässen und 5 Produkten (bei Roblox angelegt) samt Fliegendem Teppich, Goldwerkzeug, Schaum- und Teppich-Kanone, Auto-Putzer, Teppich-Regen und Neon-Teppich. Durchgang laut Simulation 45, 61 und 81 Minuten. 118 von 118 Tests grün, in Studio am PC und in der Handy-Simulation angesehen. Teppich v3 als Version 95 gespeichert, Code auf phase1-kern-loop gepusht.
+- Status: fertig
+- Offen: Veröffentlichen durch den Nutzer in Studio, echter Kauf- und Speichertest, Serverlimit 60 bei 4 Waschplätzen, Bilder für die Pässe, Test auf einem echten Handy und zu mehreren.
