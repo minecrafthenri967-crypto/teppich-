@@ -4,3 +4,4 @@
 *.lock
 sourcemap.json
 .vscode/
+__pycache__/
