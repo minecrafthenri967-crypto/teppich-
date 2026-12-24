@@ -233,3 +233,12 @@
 - Ergebnis: Figma-Datei „Teppich UI“ mit vier Entwürfen (Putzen, Werkbank, Robux-Shop, Ladebildschirm) aus echten Spielbildern und 3D-Modellen. Bilder in docs/references/ui/entwurf_2026-12-24, Plan in docs/superpowers/specs/2026-12-24-zweiter-durchgang-design.md. In Studio bestätigt, dass man getragene Teppiche nicht sieht. Am Spiel nichts geändert oder gespeichert.
 - Status: teilweise
 - Offen: Freigabe von Look, Plan und Robux-Preisen, danach Umsetzung.
+
+### 2026-12-24 – Ideen für Robux-Angebote
+- Start: 2026-12-24T23:42:43+01:00
+- Ende: 2026-12-24T23:43:00+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Dem Nutzer gefällt der neue Look, aber nicht die Robux-Angebote. Neue Ideen zum Verkaufen liefern.
+- Ergebnis: Kauf-Code und Roblox-Regeln zu Zufallskäufen und Abos geprüft, Ideenliste mit Preisvorschlägen und Empfehlung gegeben. Am Spiel nichts geändert, nur DEVLOG.md.
+- Status: fertig
+- Offen: Auswahl des Nutzers, danach Plan und Shop-Entwurf anpassen.
