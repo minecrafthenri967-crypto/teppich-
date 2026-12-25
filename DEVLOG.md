@@ -251,3 +251,12 @@
 - Ergebnis: Neue ruhige Oberfläche (Hud/Ui, Windows, StepHud, Hud, QuestCard), Ladebildschirm (src/first), Combo beim Putzen, durchgehender Seifenstrahl, 95 % je Schritt, getragene Teppiche sichtbar, Fortschritt in Prozent, ein Hochzeitsteppich im ganzen Film, Werkzeuge nur an der Werkbank, Robux-Shop mit 6 Pässen und 5 Produkten (bei Roblox angelegt) samt Fliegendem Teppich, Goldwerkzeug, Schaum- und Teppich-Kanone, Auto-Putzer, Teppich-Regen und Neon-Teppich. Durchgang laut Simulation 45, 61 und 81 Minuten. 118 von 118 Tests grün, in Studio am PC und in der Handy-Simulation angesehen. Teppich v3 als Version 95 gespeichert, Code auf phase1-kern-loop gepusht.
 - Status: fertig
 - Offen: Veröffentlichen durch den Nutzer in Studio, echter Kauf- und Speichertest, Serverlimit 60 bei 4 Waschplätzen, Bilder für die Pässe, Test auf einem echten Handy und zu mehreren.
+
+### 2026-12-25 – Alle Robux-Angebote getestet
+- Start: 2026-12-25T00:25:12+01:00
+- Ende: 2026-12-25T15:09:37+01:00
+- Agent und Modell: Claude Code / claude-opus-5-6
+- Aufgabe: Alle 11 Dinge, die man mit Robux kaufen kann, ausführlich testen (Wirkung, Aussehen, Kaufablauf, Sonderfälle).
+- Ergebnis: 6 Pässe und 5 Produkte in Studio geprüft, dazu ein Test mit zwei Spielern und 118/118 Unit-Tests. Behoben: Starterpaket war doppelt kaufbar, Pässe fehlten nach einem Roblox-Aussetzer beim Beitritt, Geld-Angebote waren am Ende des Bergs wertlos kaufbar, Neon-Teppich leuchtete nicht, Testkäufe blockierten in Studio weitere Käufe. Geändert: src/round/server/Purchases.luau, src/round/client/Hud/Windows.luau, src/round/client/World/OfferModels.luau, src/shared/CarpetRoll.luau. Place Teppich v3 gespeichert (Version 102). Die Zeit enthält eine lange Pause (PC im Standby, Neustart).
+- Status: fertig
+- Offen: Code-Änderungen sind noch nicht committet; Place veröffentlichen (nur der Nutzer); Speichern nach echtem Kauf, Pass-Kauf durch einen anderen Spieler und echtes Handy ungetestet; Preise von Neon-Teppich, 50 Diamanten und Teppich-Regen passen nicht gut zusammen.
